@@ -58,11 +58,11 @@ export default function Pairing({ token, admin, events, api, run, busy }) {
   useEffect(() => { run(refresh); }, [token]);
   const send = (action, body, done) => run(async () => { await api(action, body, token); await refresh(); }, done);
   if (!data) return <p className="muted">Đang tải…</p>;
-  const groups = events.flatMap(ev => CONTENTS.map(c => ({ ev, c, key: ev.id + c,
+  const groups = events.flatMap(ev => CONTENTS.filter(c => String(ev.noiDung).split(", ").includes(c)).map(c => ({ ev, c, key: ev.id + c,
     free: data.free.filter(f => f.giaiId === ev.id && f.noiDung === c),
     pairs: data.pairs.filter(p => p.giaiId === ev.id && p.noiDung === c) }))).filter(g => g.free.length || g.pairs.length);
   const label = p => `${p.ten} (${p.trinhDo})`;
-  if (!groups.length) return <section className="panel"><p>Chưa có đăng ký đôi nào được duyệt.</p></section>;
+  if (!groups.length) return <section className="panel"><p>Hiện không có nội dung đôi nào cần ghép.</p></section>;
 
   return groups.map(({ ev, c, key, free, pairs }) => {
     const chosen = admin ? free.find(f => f.vdvId === first[key]) : free.find(f => f.vdvId === data.me);
