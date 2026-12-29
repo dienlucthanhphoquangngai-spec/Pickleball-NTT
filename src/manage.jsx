@@ -1,15 +1,21 @@
 import React, { useEffect, useState } from "react";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đôi hỗn hợp"];
 
-// Thu nhỏ áp phích (cạnh dài tối đa 1200px) trước khi gửi lên Drive
+// Giảm dần kích thước đến khi ảnh vừa một ô Google Sheets
 function shrink(file) {
   return new Promise((ok, no) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-      c.width = img.width * k; c.height = img.height * k;
-      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", .82));
+      const c = document.createElement("canvas");
+      let size = 900, out;
+      do {
+        const k = Math.min(1, size / Math.max(img.width, img.height));
+        c.width = img.width * k; c.height = img.height * k;
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        out = c.toDataURL("image/jpeg", .72);
+        size *= .85;
+      } while (out.length > 47000);
+      URL.revokeObjectURL(url); ok(out);
     };
     img.onerror = no; img.src = url;
   });
