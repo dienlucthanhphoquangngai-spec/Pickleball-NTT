@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import Auth, { ChangePassword } from "./auth.jsx";
 
 const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đơn nam"];
@@ -105,9 +106,10 @@ function App() {
 
       {tab === "Vận động viên" && (!admin ? <section className="panel"><p>Chỉ Admin được xem danh sách vận động viên.</p></section> : <>
         <div className="panel table-wrap"><table><thead><tr><th>Họ và tên</th><th>Điện thoại</th><th>Giới tính</th><th>Trình độ</th><th></th></tr></thead>
-          <tbody>{players.map(p => <tr key={p.id}><td><b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
+          <tbody>{players.map(p => <tr key={p.id}><td>{p.anhDaiDien && <img className="avatar" src={p.anhDaiDien} alt="" />} <b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
             <td>{p.trangThai === "DA_DUYET" ? p.trinhDoXacNhan : <input id={"lv" + p.id} type="number" step="0.5" defaultValue={p.trinhDoKhai} />}</td>
-            <td>{p.trangThai === "DA_DUYET" ? <span className="status">Đã duyệt</span> : <button className="small-btn" disabled={busy} onClick={() => act("approveAthlete", { vdvId: p.id, trinhDo: document.getElementById("lv" + p.id).value }, "Đã duyệt.")}>Duyệt</button>}</td></tr>)}</tbody></table></div>
+            <td>{p.trangThai === "DA_DUYET" ? <span className="status">Đã duyệt</span> : <button className="small-btn" disabled={busy} onClick={() => act("approveAthlete", { vdvId: p.id, trinhDo: document.getElementById("lv" + p.id).value }, "Đã duyệt.")}>Duyệt</button>}
+              <button className="small-btn" disabled={busy} onClick={() => { if (confirm("Cấp mật khẩu mới cho " + p.hoTen + "?")) run(async () => { const r = await api("adminResetPassword", { vdvId: p.id }, session.token); prompt("Sao chép và gửi cho vận động viên:", r.matKhau); }); }}>Cấp lại MK</button></td></tr>)}</tbody></table></div>
         <section className="panel"><h3>Đăng ký giải</h3>{regs.map(r => <div className="event-row" key={r.id}>
           <div className="grow"><b>{name(r.vdvId)}</b><small>{events.find(e => e.id === r.giaiId)?.tenGiai} · {r.noiDung} · {r.trangThai}</small></div>
           {r.trangThai === "CHO_DUYET" && <><button className="small-btn" disabled={busy} onClick={() => act("reviewRegistration", { id: r.id, duyet: true })}>Duyệt</button>
@@ -115,26 +117,10 @@ function App() {
         </div>)}</section>
       </>)}
 
-      {tab === "Đăng ký" && (session ? <section className="panel"><h3>Tài khoản</h3>
-        {admin ? <p>Bạn đang đăng nhập với quyền Admin.</p> : profile && <p>{profile.hoTen} · Trình độ {profile.trinhDoXacNhan || profile.trinhDoKhai} · {profile.trangThai === "DA_DUYET" ? "Đã duyệt" : "Chờ duyệt"}</p>}
-      </section> : <>
-        <form className="panel form-grid" onSubmit={e => submit(e, login)}>
-          <h3 className="full">Đăng nhập</h3>
-          <label>Số điện thoại<input name="soDienThoai" type="tel" required /></label>
-          <label>Mật khẩu<input name="matKhau" type="password" required /></label>
-          <div className="full"><button className="primary" disabled={busy}>Đăng nhập</button></div>
-        </form>
-        <form className="panel form-grid" onSubmit={e => submit(e, d => api("register", d), "Đã đăng ký. Hồ sơ đang chờ Admin duyệt.")}>
-          <h3 className="full">Đăng ký vận động viên</h3>
-          <label>Họ và tên<input name="hoTen" required /></label>
-          <label>Tên thường gọi<input name="tenThuongGoi" /></label>
-          <label>Số điện thoại<input name="soDienThoai" type="tel" required /></label>
-          <label>Mật khẩu (từ 8 ký tự)<input name="matKhau" type="password" minLength="8" required /></label>
-          <label>Giới tính<select name="gioiTinh"><option>Nam</option><option>Nữ</option></select></label>
-          <label>Trình độ (nam từ 2.5, nữ từ 2.0)<input name="trinhDo" type="number" min="2" max="8" step="0.5" required /></label>
-          <div className="full"><button className="primary" disabled={busy}>Gửi đăng ký</button></div>
-        </form>
-      </>)}
+      {tab === "Đăng ký" && (session ? <><section className="panel"><h3>Tài khoản</h3>
+        {admin ? <p>Bạn đang đăng nhập với quyền Admin.</p> : profile && <p>{profile.anhDaiDien && <img className="avatar" src={profile.anhDaiDien} alt="" />} {profile.hoTen} · Trình độ {profile.trinhDoXacNhan || profile.trinhDoKhai} · {profile.trangThai === "DA_DUYET" ? "Đã duyệt" : "Chờ duyệt"}</p>}
+      </section><ChangePassword busy={busy} submit={submit} save={d => api("changePassword", d, session.token)} /></>
+        : <Auth busy={busy} submit={submit} login={login} api={api} setNotice={setNotice} />)}
 
       {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <>
         <div className="notice warning">Bản minh họa: trận đấu và tỷ số chỉ lưu trên trình duyệt này, chưa theo nội dung, bảng hay hạt giống.</div>
