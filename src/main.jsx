@@ -107,7 +107,7 @@ function App() {
       {tab === "Vận động viên" && (!admin ? <section className="panel"><p>Chỉ Admin được xem danh sách vận động viên.</p></section> : <>
         <div className="panel table-wrap"><table><thead><tr><th>Họ và tên</th><th>Điện thoại</th><th>Giới tính</th><th>Trình độ</th><th></th></tr></thead>
           <tbody>{players.map(p => <tr key={p.id}><td>{p.anhDaiDien && <img className="avatar" src={p.anhDaiDien} alt="" />} <b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
-            <td>{p.trangThai === "DA_DUYET" ? p.trinhDoXacNhan : <input id={"lv" + p.id} type="number" step="0.5" defaultValue={p.trinhDoKhai} />}</td>
+            <td>{p.trangThai === "DA_DUYET" ? p.trinhDoXacNhan : <input id={"lv" + p.id} type="text" inputMode="decimal" defaultValue={p.trinhDoKhai} />}</td>
             <td>{p.trangThai === "DA_DUYET" ? <span className="status">Đã duyệt</span> : <button className="small-btn" disabled={busy} onClick={() => act("approveAthlete", { vdvId: p.id, trinhDo: document.getElementById("lv" + p.id).value }, "Đã duyệt.")}>Duyệt</button>}
               <button className="small-btn" disabled={busy} onClick={() => { if (confirm("Cấp mật khẩu mới cho " + p.hoTen + "?")) run(async () => { const r = await api("adminResetPassword", { vdvId: p.id }, session.token); prompt("Sao chép và gửi cho vận động viên:", r.matKhau); }); }}>Cấp lại MK</button></td></tr>)}</tbody></table></div>
         <section className="panel"><h3>Đăng ký giải</h3>{regs.map(r => <div className="event-row" key={r.id}>
