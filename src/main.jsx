@@ -22,7 +22,8 @@ const values = form => Object.fromEntries(new FormData(form));
 function App() {
   const [tab, setTab] = useState("Tổng quan");
   const [session, setSession] = useState(() => load(sessionStorage, "pt-session", null));
-  const [events, setEvents] = useState([]);
+  const [events, setEvents] = useState(() => load(localStorage, "pt-events", []));
+  const [closedPoster, setClosedPoster] = useState(false);
   const [players, setPlayers] = useState([]);
   const [regs, setRegs] = useState([]);
   const [profile, setProfile] = useState(null);
@@ -35,7 +36,9 @@ function App() {
     if (s) sessionStorage.setItem("pt-session", JSON.stringify(s)); else sessionStorage.removeItem("pt-session");
   }
   async function refresh(s = session) {
-    setEvents(await api("listTournaments"));
+    const list = await api("listTournaments");
+    setEvents(list);
+    try { localStorage.setItem("pt-events", JSON.stringify(list)); } catch {}
     if (s?.vaiTro === "ADMIN") {
       setPlayers(await api("listAthletes", {}, s.token));
       setRegs(await api("listRegistrations", {}, s.token));
@@ -62,6 +65,9 @@ function App() {
   const logout = () => { api("logout", {}, session.token).catch(() => {}); saveSession(null); };
 
   const name = id => players.find(p => p.id === id)?.hoTen || id;
+  // Đăng xuất hoặc hết phiên thì rời tab chỉ dành cho Admin
+  useEffect(() => { if (!admin && (tab === "Giải đấu" || tab === "Vận động viên")) setTab("Tổng quan"); }, [admin, tab]);
+  const featured = events.find(ev => ev.apPhichUrl && ev.trangThai !== "DONG");
   const eventList = events.length === 0 ? <p className="muted">Chưa có giải đấu.</p> : events.map(ev =>
     <section className="panel event-card" key={ev.id}><div>
       {ev.apPhichUrl && <img className="poster" src={ev.apPhichUrl} alt={"Áp phích " + ev.tenGiai} />}
@@ -70,7 +76,8 @@ function App() {
       {ev.dieuLe && <details className="rules"><summary>📋 Điều lệ giải đấu</summary><p>{ev.dieuLe}</p></details>}
       <div className="chips">{String(ev.noiDung).split(", ").map(c => session?.vaiTro === "VDV"
         ? <button className="small-btn" disabled={busy} key={c} onClick={() => act("registerTournament", { giaiId: ev.id, noiDung: c }, "Đã gửi đăng ký, chờ Admin duyệt.")}>Đăng ký {c}</button>
-        : <span key={c}>{c}</span>)}</div>
+        : <span key={c}>{c}</span>)}
+        {!session && ev.trangThai !== "DONG" && <button className="small-btn login-hint" onClick={() => setTab("Đăng ký")}>👉 Đăng nhập để đăng ký</button>}</div>
       {admin && tab === "Giải đấu" && <TournamentAdmin ev={ev} busy={busy} act={act} contents={CONTENTS} setNotice={setNotice} />}
     </div></section>);
 
@@ -78,7 +85,7 @@ function App() {
     <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL NTT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
       {session ? <button className="small-btn" onClick={logout}>Đăng xuất ({session.vaiTro})</button> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
     <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br /><em>Pickleball</em> chuyên nghiệp</h1></div><div className="hero-ball">🏓</div></div>
-    <nav className="tabs">{tabs.map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
+    <nav className="tabs">{tabs.filter(t => admin || (t !== "Giải đấu" && t !== "Vận động viên")).map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
       {notice && <div className="notice" role="status">{notice}</div>}
 
@@ -120,6 +127,13 @@ function App() {
 
       {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
     </main>
+    {featured && !admin && !closedPoster && <div className="overlay" role="dialog" aria-modal="true" aria-label={featured.tenGiai} onClick={() => setClosedPoster(true)}>
+      <div className="overlay-box" onClick={e => e.stopPropagation()}>
+        <button className="overlay-close" aria-label="Đóng" onClick={() => setClosedPoster(true)}>✕</button>
+        <img src={featured.apPhichUrl} alt={"Áp phích " + featured.tenGiai} />
+        <button className="primary" onClick={() => { setClosedPoster(true); setTab(session ? "Tổng quan" : "Đăng ký"); }}>{session ? "Xem giải đấu" : "Đăng nhập để đăng ký"}</button>
+      </div>
+    </div>}
     <footer>© 2027 PICKLEBALL TOURNAMENT <span>·</span> NTT</footer>
   </div>;
 }

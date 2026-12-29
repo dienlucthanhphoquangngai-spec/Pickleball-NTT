@@ -22,3 +22,8 @@ select{width:100%;padding:10px;font:inherit;border:1px solid #ccd5df;border-radi
 .chips input[type=checkbox]{width:auto;margin:0 4px 0 0;vertical-align:middle}
 .picker{margin-bottom:12px}.event-row input.score{width:64px}.bracket{display:flex;gap:16px;overflow-x:auto}.bracket>div{min-width:280px;display:flex;flex-direction:column;justify-content:space-around}
 textarea{display:block;width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #ccd5df;border-radius:8px}.rules{margin:10px 0}.rules summary{cursor:pointer;font-weight:700;color:#004b87}.rules p{white-space:pre-wrap;line-height:1.6}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.75);display:grid;place-items:center;padding:16px}
+.overlay-box{position:relative;display:flex;flex-direction:column;gap:10px;align-items:center;max-width:100%}
+.overlay-box img{max-width:100%;max-height:78vh;width:auto;height:min(78vh,720px);object-fit:contain;border-radius:12px}
+.overlay-close{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:#111;font-size:18px;cursor:pointer}
+.chips .login-hint{background:#f37021;color:#fff}
