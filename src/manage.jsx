@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ"];
+const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đôi hỗn hợp"];
 
 // Thu nhỏ áp phích (cạnh dài tối đa 1200px) trước khi gửi lên Drive
 function shrink(file) {
@@ -59,7 +59,7 @@ export default function Pairing({ token, admin, events, api, run, busy }) {
 
   return groups.map(({ ev, c, key, free, pairs }) => {
     const chosen = admin ? free.find(f => f.vdvId === first[key]) : free.find(f => f.vdvId === data.me);
-    const partners = chosen ? free.filter(f => f.vdvId !== chosen.vdvId && (c === "Đôi nam nữ" ? f.gioiTinh !== chosen.gioiTinh : f.gioiTinh === chosen.gioiTinh)) : [];
+    const partners = chosen ? free.filter(f => f.vdvId !== chosen.vdvId && (c === "Đôi hỗn hợp" || (c === "Đôi nam nữ" ? f.gioiTinh !== chosen.gioiTinh : f.gioiTinh === chosen.gioiTinh))) : [];
     return <section className="panel" key={key}>
       <h3>{ev.tenGiai} · {c}</h3>
       {pairs.map(p => <div className="event-row" key={p.id}>
