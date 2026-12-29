@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import Auth, { ChangePassword } from "./auth.jsx";
+import Draw from "./draw.jsx";
 import Pairing, { TournamentAdmin } from "./manage.jsx";
 
 const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
@@ -25,7 +26,6 @@ function App() {
   const [players, setPlayers] = useState([]);
   const [regs, setRegs] = useState([]);
   const [profile, setProfile] = useState(null);
-  const [matches, setMatches] = useState(() => load(localStorage, "pt-matches", []));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const admin = session?.vaiTro === "ADMIN";
@@ -61,18 +61,6 @@ function App() {
   const login = d => api("login", d).then(async s => { saveSession(s); await refresh(s); });
   const logout = () => { api("logout", {}, session.token).catch(() => {}); saveSession(null); };
 
-  function saveMatches(m) { setMatches(m); localStorage.setItem("pt-matches", JSON.stringify(m)); }
-  function draw() {
-    const list = players.filter(p => p.trangThai === "DA_DUYET").sort(() => Math.random() - .5);
-    if (list.length < 2) return setNotice("Cần ít nhất 2 vận động viên đã được duyệt.");
-    const rows = [];
-    for (let i = 0; i + 1 < list.length; i += 2) rows.push({ id: Date.now() + i, home: list[i].hoTen, away: list[i + 1].hoTen, score: "" });
-    saveMatches(rows);
-  }
-  function score(id) {
-    const s = prompt("Nhập tỷ số (ví dụ 11-8):");
-    if (s) saveMatches(matches.map(m => m.id === id ? { ...m, score: s } : m));
-  }
   const name = id => players.find(p => p.id === id)?.hoTen || id;
   const eventList = events.length === 0 ? <p className="muted">Chưa có giải đấu.</p> : events.map(ev =>
     <section className="panel event-card" key={ev.id}><div>
@@ -128,14 +116,7 @@ function App() {
       {tab === "Ghép đôi" && (session ? <Pairing token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
         : <section className="panel"><p>Vui lòng đăng nhập để ghép đôi.</p></section>)}
 
-      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <>
-        <div className="notice warning">Bản minh họa: trận đấu và tỷ số chỉ lưu trên trình duyệt này, chưa theo nội dung, bảng hay hạt giống.</div>
-        {tab === "Bốc thăm & lịch" && admin && <button className="primary" onClick={draw}>⤨ Tạo bốc thăm mẫu</button>}
-        <section className="panel">{matches.length === 0 ? <p className="muted">Chưa có trận đấu.</p> : matches.map(m => <div className="event-row" key={m.id}>
-          <div className="grow"><b>{m.home} – {m.away}</b><small>{m.score || "Chưa có kết quả"}</small></div>
-          {tab === "Kết quả" && admin && <button className="small-btn" onClick={() => score(m.id)}>Nhập tỷ số</button>}
-        </div>)}</section>
-      </>}
+      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
     </main>
     <footer>© 2027 PICKLEBALL TOURNAMENT <span>·</span> NTT</footer>
   </div>;
