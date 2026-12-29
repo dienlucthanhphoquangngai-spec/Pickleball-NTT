@@ -1,0 +1,77 @@
+import React, { useEffect, useState } from "react";
+const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ"];
+
+// Thu nhỏ áp phích (cạnh dài tối đa 1200px) trước khi gửi lên Drive
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", .82));
+    };
+    img.onerror = no; img.src = url;
+  });
+}
+
+export function TournamentAdmin({ ev, busy, act, contents, setNotice }) {
+  const [edit, setEdit] = useState(false);
+  const closed = ev.trangThai === "DONG";
+  async function save(e) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    if (await act("updateTournament", { ...Object.fromEntries(fd), id: ev.id, noiDung: fd.getAll("noiDung") }, "Đã lưu giải đấu.")) setEdit(false);
+  }
+  async function poster(file) {
+    if (!file) return;
+    try { await act("setPoster", { id: ev.id, anh: await shrink(file) }, "Đã tải áp phích."); }
+    catch { setNotice("Không đọc được ảnh."); }
+  }
+  return <div>
+    <button className="small-btn" onClick={() => setEdit(!edit)}>{edit ? "Hủy sửa" : "Sửa"}</button>{" "}
+    <button className="small-btn" disabled={busy} onClick={() => act("updateTournament", { id: ev.id, trangThai: closed ? "MO" : "DONG" })}>{closed ? "Mở đăng ký" : "Đóng đăng ký"}</button>{" "}
+    <label>Áp phích: <input type="file" accept="image/*" disabled={busy} onChange={e => { poster(e.target.files[0]); e.target.value = ""; }} /></label>
+    {edit && <form className="form-grid" onSubmit={save}>
+      <label>Tên giải<input name="tenGiai" defaultValue={ev.tenGiai} required /></label>
+      <label>Địa điểm<input name="diaDiem" defaultValue={ev.diaDiem} required /></label>
+      <label>Ngày tổ chức<input type="date" name="thoiGian" defaultValue={ev.thoiGian} required /></label>
+      <label>Hạn đăng ký<input type="date" name="hanDangKy" defaultValue={ev.hanDangKy} required /></label>
+      <label>Lệ phí (đ)<input type="number" min="0" name="lePhi" defaultValue={ev.lePhi} /></label>
+      <div className="full chips">{contents.map(c => <span key={c}><input type="checkbox" name="noiDung" value={c} defaultChecked={String(ev.noiDung).split(", ").includes(c)} /> {c}</span>)}</div>
+      <div className="full"><button className="primary" disabled={busy}>Lưu thay đổi</button></div>
+    </form>}
+  </div>;
+}
+
+export default function Pairing({ token, admin, events, api, run, busy }) {
+  const [data, setData] = useState(null);
+  const [first, setFirst] = useState({});
+  const refresh = async () => setData(await api("listPairing", {}, token));
+  useEffect(() => { run(refresh); }, [token]);
+  const send = (action, body, done) => run(async () => { await api(action, body, token); await refresh(); }, done);
+  if (!data) return <p className="muted">Đang tải…</p>;
+  const groups = events.flatMap(ev => CONTENTS.map(c => ({ ev, c, key: ev.id + c,
+    free: data.free.filter(f => f.giaiId === ev.id && f.noiDung === c),
+    pairs: data.pairs.filter(p => p.giaiId === ev.id && p.noiDung === c) }))).filter(g => g.free.length || g.pairs.length);
+  const label = p => `${p.ten} (${p.trinhDo})`;
+  if (!groups.length) return <section className="panel"><p>Chưa có đăng ký đôi nào được duyệt.</p></section>;
+
+  return groups.map(({ ev, c, key, free, pairs }) => {
+    const chosen = admin ? free.find(f => f.vdvId === first[key]) : free.find(f => f.vdvId === data.me);
+    const partners = chosen ? free.filter(f => f.vdvId !== chosen.vdvId && (c === "Đôi nam nữ" ? f.gioiTinh !== chosen.gioiTinh : f.gioiTinh === chosen.gioiTinh)) : [];
+    return <section className="panel" key={key}>
+      <h3>{ev.tenGiai} · {c}</h3>
+      {pairs.map(p => <div className="event-row" key={p.id}>
+        <div className="grow"><b>{label(p.a)} + {label(p.b)}</b><small>{p.trangThai === "DA_GHEP" ? "Đã ghép" : "Chờ xác nhận"}</small></div>
+        {!admin && p.trangThai === "CHO_XAC_NHAN" && p.b.vdvId === data.me && <button className="small-btn" disabled={busy} onClick={() => send("respondPair", { id: p.id, dongY: true }, "Đã ghép đôi.")}>Đồng ý</button>}
+        {(admin || p.trangThai === "CHO_XAC_NHAN") && <button className="small-btn" disabled={busy} onClick={() => send("respondPair", { id: p.id, dongY: false }, "Đã hủy.")}>Hủy</button>}
+      </div>)}
+      {admin && free.length > 1 && <label>Người thứ nhất<select value={first[key] || ""} onChange={e => setFirst({ ...first, [key]: e.target.value })}>
+        <option value="">Chọn vận động viên</option>{free.map(f => <option key={f.vdvId} value={f.vdvId}>{label(f)}</option>)}</select></label>}
+      {partners.map(f => <div className="event-row" key={f.vdvId}><div className="grow"><b>{label(f)}</b></div>
+        <button className="small-btn" disabled={busy} onClick={() => send("pair", { giaiId: ev.id, noiDung: c, vdv1Id: chosen.vdvId, vdv2Id: f.vdvId }, admin ? "Đã ghép đôi." : "Đã gửi lời mời.")}>{admin ? "Ghép" : "Mời ghép đôi"}</button></div>)}
+      {admin && <p className="muted">Chưa có cặp: {free.length} người.</p>}
+    </section>;
+  });
+}

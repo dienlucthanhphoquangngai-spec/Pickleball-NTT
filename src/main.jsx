@@ -2,10 +2,11 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import Auth, { ChangePassword } from "./auth.jsx";
+import Pairing, { TournamentAdmin } from "./manage.jsx";
 
 const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đơn nam"];
-const tabs = ["Tổng quan", "Giải đấu", "Vận động viên", "Đăng ký", "Bốc thăm & lịch", "Kết quả"];
+const tabs = ["Tổng quan", "Giải đấu", "Vận động viên", "Đăng ký", "Ghép đôi", "Bốc thăm & lịch", "Kết quả"];
 const load = (s, k, d) => { try { return JSON.parse(s.getItem(k)) ?? d; } catch { return d; } };
 
 // text/plain để trình duyệt không gửi preflight (Apps Script không hỗ trợ OPTIONS)
@@ -75,11 +76,13 @@ function App() {
   const name = id => players.find(p => p.id === id)?.hoTen || id;
   const eventList = events.length === 0 ? <p className="muted">Chưa có giải đấu.</p> : events.map(ev =>
     <section className="panel event-card" key={ev.id}><div>
-      <h3>{ev.tenGiai}</h3>
+      {ev.apPhichUrl && <img className="poster" src={ev.apPhichUrl} alt={"Áp phích " + ev.tenGiai} />}
+      <h3>{ev.tenGiai} {ev.trangThai === "DONG" && <small>(Đã đóng đăng ký)</small>}</h3>
       <p>📅 {ev.thoiGian}　📍 {ev.diaDiem}　· Lệ phí: {Number(ev.lePhi).toLocaleString("vi-VN")} đ　· Hạn đăng ký: {ev.hanDangKy}</p>
       <div className="chips">{String(ev.noiDung).split(", ").map(c => session?.vaiTro === "VDV"
         ? <button className="small-btn" disabled={busy} key={c} onClick={() => act("registerTournament", { giaiId: ev.id, noiDung: c }, "Đã gửi đăng ký, chờ Admin duyệt.")}>Đăng ký {c}</button>
         : <span key={c}>{c}</span>)}</div>
+      {admin && tab === "Giải đấu" && <TournamentAdmin ev={ev} busy={busy} act={act} contents={CONTENTS} setNotice={setNotice} />}
     </div></section>);
 
   return <div className="app-shell">
@@ -121,6 +124,9 @@ function App() {
         {admin ? <p>Bạn đang đăng nhập với quyền Admin.</p> : profile && <p>{profile.anhDaiDien && <img className="avatar" src={profile.anhDaiDien} alt="" />} {profile.hoTen} · Trình độ {profile.trinhDoXacNhan || profile.trinhDoKhai} · {profile.trangThai === "DA_DUYET" ? "Đã duyệt" : "Chờ duyệt"}</p>}
       </section><ChangePassword busy={busy} submit={submit} save={d => api("changePassword", d, session.token)} /></>
         : <Auth busy={busy} submit={submit} login={login} api={api} setNotice={setNotice} />)}
+
+      {tab === "Ghép đôi" && (session ? <Pairing token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
+        : <section className="panel"><p>Vui lòng đăng nhập để ghép đôi.</p></section>)}
 
       {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <>
         <div className="notice warning">Bản minh họa: trận đấu và tỷ số chỉ lưu trên trình duyệt này, chưa theo nội dung, bảng hay hạt giống.</div>
