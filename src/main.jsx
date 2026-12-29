@@ -74,7 +74,7 @@ function App() {
     </div></section>);
 
   return <div className="app-shell">
-    <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL TOURNAMENT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
+    <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL NTT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
       {session ? <button className="small-btn" onClick={logout}>Đăng xuất ({session.vaiTro})</button> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
     <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br /><em>Pickleball</em> chuyên nghiệp</h1></div><div className="hero-ball">🏓</div></div>
     <nav className="tabs">{tabs.map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
