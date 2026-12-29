@@ -1,79 +1,151 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-const initialEvents = [
-  { id: 1, name: "GIẢI PICKLEBALL NTT MỞ RỘNG", date: "2027-01-20", place: "Quảng Ngãi", fee: 200000, status: "Đang mở đăng ký", categories: ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đơn nam"] }
-];
-const initialPlayers = [
-  { id: 1, name: "Nguyễn Văn An", phone: "0900000001", gender: "Nam", level: "3.0", approved: true },
-  { id: 2, name: "Trần Minh Bình", phone: "0900000002", gender: "Nam", level: "3.5", approved: true },
-  { id: 3, name: "Lê Thị Hoa", phone: "0900000003", gender: "Nữ", level: "2.5", approved: true },
-  { id: 4, name: "Phạm Thị Lan", phone: "0900000004", gender: "Nữ", level: "2.0", approved: false }
-];
+const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
+const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đơn nam"];
 const tabs = ["Tổng quan", "Giải đấu", "Vận động viên", "Đăng ký", "Bốc thăm & lịch", "Kết quả"];
-const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
+const load = (s, k, d) => { try { return JSON.parse(s.getItem(k)) ?? d; } catch { return d; } };
+
+// text/plain để trình duyệt không gửi preflight (Apps Script không hỗ trợ OPTIONS)
+async function api(action, data, token) {
+  const res = await fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, data, token }) });
+  const out = await res.json();
+  if (!out.ok) throw new Error(out.error);
+  return out.data;
+}
+const values = form => Object.fromEntries(new FormData(form));
+
 function App() {
   const [tab, setTab] = useState("Tổng quan");
-  const [events, setEvents] = useState(() => read("pt-events", initialEvents));
-  const [players, setPlayers] = useState(() => read("pt-players", initialPlayers));
-  const [registrations, setRegistrations] = useState(() => read("pt-regs", []));
-  const [matches, setMatches] = useState(() => read("pt-matches", []));
-  const [eventName, setEventName] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [eventPlace, setEventPlace] = useState("");
-  const [search, setSearch] = useState("");
-  const [notice, setNotice] = useState("Dữ liệu bản thử nghiệm đang lưu trên trình duyệt này.");
-  const persist = (key, value, setter) => { setter(value); localStorage.setItem(key, JSON.stringify(value)); };
-  const activeEvent = events[0];
-  const approvedCount = players.filter(p => p.approved).length;
-  const pendingCount = registrations.filter(r => r.status === "Chờ duyệt").length;
-  const filteredPlayers = useMemo(() => players.filter(p => (p.name + p.phone).toLowerCase().includes(search.toLowerCase())), [players, search]);
-  function addEvent(e) {
+  const [session, setSession] = useState(() => load(sessionStorage, "pt-session", null));
+  const [events, setEvents] = useState([]);
+  const [players, setPlayers] = useState([]);
+  const [regs, setRegs] = useState([]);
+  const [profile, setProfile] = useState(null);
+  const [matches, setMatches] = useState(() => load(localStorage, "pt-matches", []));
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const admin = session?.vaiTro === "ADMIN";
+
+  function saveSession(s) {
+    setSession(s); setPlayers([]); setRegs([]); setProfile(null);
+    if (s) sessionStorage.setItem("pt-session", JSON.stringify(s)); else sessionStorage.removeItem("pt-session");
+  }
+  async function refresh(s = session) {
+    setEvents(await api("listTournaments"));
+    if (s?.vaiTro === "ADMIN") {
+      setPlayers(await api("listAthletes", {}, s.token));
+      setRegs(await api("listRegistrations", {}, s.token));
+    } else if (s) setProfile((await api("me", {}, s.token)).hoSo);
+  }
+  async function run(task, done) {
+    setBusy(true); setNotice("Đang xử lý…");
+    try { await task(); setNotice(done || ""); return true; }
+    catch (e) {
+      if (e.message === "Vui lòng đăng nhập lại.") saveSession(null);
+      setNotice(e instanceof TypeError || e instanceof SyntaxError ? "Không kết nối được máy chủ dữ liệu." : e.message);
+      return false;
+    } finally { setBusy(false); }
+  }
+  useEffect(() => { run(() => refresh()); }, []);
+
+  const act = (action, data, done) => run(async () => { await api(action, data, session?.token); await refresh(); }, done);
+  async function submit(e, task, done) {
     e.preventDefault();
-    if (!eventName.trim() || !eventDate || !eventPlace.trim()) return;
-    const next = [{ id: Date.now(), name: eventName.trim(), date: eventDate, place: eventPlace.trim(), fee: 0, status: "Chuẩn bị", categories: ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đơn nam"] }, ...events];
-    persist("pt-events", next, setEvents); setEventName(""); setEventDate(""); setEventPlace(""); setNotice("Đã tạo giải đấu trên bản thử nghiệm.");
+    const form = e.currentTarget;
+    if (await run(() => task(values(form), new FormData(form)), done)) form.reset();
   }
-  function approvePlayer(id) { persist("pt-players", players.map(p => p.id === id ? {...p, approved:true} : p), setPlayers); }
-  function registerDemo() {
-    const name = prompt("Họ và tên vận động viên:");
-    const phone = prompt("Số điện thoại đăng nhập:");
-    if (!name || !phone) return;
-    if (players.some(p => p.phone === phone)) { alert("Số điện thoại đã tồn tại."); return; }
-    const next = [...players, {id:Date.now(),name,phone,gender:"Chưa cập nhật",level:"Chưa khai báo",approved:false}];
-    persist("pt-players",next,setPlayers);
-    const regs = [...registrations,{id:Date.now(),player:name,event:activeEvent?.name || "Chưa chọn giải",category:"Chưa chọn nội dung",status:"Chờ duyệt"}];
-    persist("pt-regs",regs,setRegistrations); setNotice("Đã ghi nhận hồ sơ mẫu, chờ Admin duyệt.");
+  const login = d => api("login", d).then(async s => { saveSession(s); await refresh(s); });
+  const logout = () => { api("logout", {}, session.token).catch(() => {}); saveSession(null); };
+
+  function saveMatches(m) { setMatches(m); localStorage.setItem("pt-matches", JSON.stringify(m)); }
+  function draw() {
+    const list = players.filter(p => p.trangThai === "DA_DUYET").sort(() => Math.random() - .5);
+    if (list.length < 2) return setNotice("Cần ít nhất 2 vận động viên đã được duyệt.");
+    const rows = [];
+    for (let i = 0; i + 1 < list.length; i += 2) rows.push({ id: Date.now() + i, home: list[i].hoTen, away: list[i + 1].hoTen, score: "" });
+    saveMatches(rows);
   }
-  function drawGroups() {
-    const eligible = players.filter(p => p.approved);
-    if (eligible.length < 2) { alert("Cần ít nhất 2 vận động viên đã được duyệt."); return; }
-    const shuffled = [...eligible].sort(() => Math.random() - .5);
-    const groups = shuffled.map((p,i) => ({...p, group: "Bảng " + String.fromCharCode(65 + (i % Math.max(1,Math.ceil(shuffled.length/4))))}));
-    const rows = groups.map((p,i) => ({id:Date.now()+i, home:p.name, away:groups[(i+1)%groups.length].name, group:p.group, score:"", status:"Chưa thi đấu"})).filter((m,i)=>i%2===0 && m.home!==m.away);
-    persist("pt-matches",rows,setMatches); setNotice("Đã tạo lượt ghép cặp mẫu. Admin cần rà soát và chốt trước khi công bố.");
+  function score(id) {
+    const s = prompt("Nhập tỷ số (ví dụ 11-8):");
+    if (s) saveMatches(matches.map(m => m.id === id ? { ...m, score: s } : m));
   }
-  function updateScore(id) {
-    const score = prompt("Nhập tỷ số (ví dụ 11-8):");
-    if (!score) return;
-    persist("pt-matches",matches.map(m=>m.id===id?{...m,score,status:"Đã có kết quả"}:m),setMatches);
-  }
+  const name = id => players.find(p => p.id === id)?.hoTen || id;
+  const eventList = events.length === 0 ? <p className="muted">Chưa có giải đấu.</p> : events.map(ev =>
+    <section className="panel event-card" key={ev.id}><div>
+      <h3>{ev.tenGiai}</h3>
+      <p>📅 {ev.thoiGian}　📍 {ev.diaDiem}　· Lệ phí: {Number(ev.lePhi).toLocaleString("vi-VN")} đ　· Hạn đăng ký: {ev.hanDangKy}</p>
+      <div className="chips">{String(ev.noiDung).split(", ").map(c => session?.vaiTro === "VDV"
+        ? <button className="small-btn" disabled={busy} key={c} onClick={() => act("registerTournament", { giaiId: ev.id, noiDung: c }, "Đã gửi đăng ký, chờ Admin duyệt.")}>Đăng ký {c}</button>
+        : <span key={c}>{c}</span>)}</div>
+    </div></section>);
+
   return <div className="app-shell">
-    <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL TOURNAMENT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div><span className="admin-pill">BẢN THỬ NGHIỆM</span></header>
-    <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br/><em>Pickleball</em> chuyên nghiệp</h1><p className="hero-copy">Đăng ký vận động viên · Quản lý nội dung · Bốc thăm · Lịch thi đấu · Kết quả</p></div><div className="hero-ball">🏓</div></div>
-    <nav className="tabs">{tabs.map(t=><button key={t} className={tab===t?"tab active":"tab"} onClick={()=>setTab(t)}>{t}</button>)}</nav>
+    <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL TOURNAMENT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
+      {session ? <button className="small-btn" onClick={logout}>Đăng xuất ({session.vaiTro})</button> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
+    <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br /><em>Pickleball</em> chuyên nghiệp</h1></div><div className="hero-ball">🏓</div></div>
+    <nav className="tabs">{tabs.map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
-      <div className="notice"><span>ℹ</span>{notice}</div>
-      {tab==="Tổng quan" && <><div className="section-head"><div><p className="eyebrow">DASHBOARD</p><h2>Tổng quan hệ thống</h2></div><button className="primary" onClick={()=>setTab("Giải đấu")}>＋ Tạo giải đấu</button></div><div className="stats"><Stat label="Giải đấu" value={events.length} icon="🏆"/><Stat label="Vận động viên" value={players.length} icon="👥"/><Stat label="Đã duyệt" value={approvedCount} icon="✓"/><Stat label="Chờ xử lý" value={pendingCount} icon="◷"/></div><section className="panel"><div className="panel-title"><h3>Giải đấu gần đây</h3><button className="text-btn" onClick={()=>setTab("Giải đấu")}>Xem tất cả →</button></div>{events.map(ev=><div className="event-row" key={ev.id}><div className="event-icon">🏆</div><div className="grow"><b>{ev.name}</b><small>📍 {ev.place}　·　📅 {ev.date}</small></div><span className="status">{ev.status}</span></div>)}</section><section className="quick-grid"><button onClick={registerDemo}>＋ Đăng ký vận động viên</button><button onClick={()=>setTab("Bốc thăm & lịch")}>▦ Quản lý bốc thăm</button><button onClick={()=>setTab("Kết quả")}>✓ Cập nhật kết quả</button></section></>}
-      {tab==="Giải đấu" && <><div className="section-head"><div><p className="eyebrow">TOURNAMENTS</p><h2>Quản lý giải đấu</h2></div></div><form className="panel form-grid" onSubmit={addEvent}><h3 className="full">Tạo giải đấu mới</h3><label>Tên giải đấu<input value={eventName} onChange={e=>setEventName(e.target.value)} placeholder="Nhập tên giải" required/></label><label>Ngày tổ chức<input type="date" value={eventDate} onChange={e=>setEventDate(e.target.value)} required/></label><label className="full">Địa điểm<input value={eventPlace} onChange={e=>setEventPlace(e.target.value)} placeholder="Địa điểm tổ chức" required/></label><div className="full"><button className="primary">Lưu giải đấu</button></div></form>{events.map(ev=><section className="panel event-card" key={ev.id}><div><span className="status">{ev.status}</span><h3>{ev.name}</h3><p>📅 {ev.date}　 📍 {ev.place}</p><div className="chips">{ev.categories.map(c=><span key={c}>{c}</span>)}</div></div></section>)}</>}
-      {tab==="Vận động viên" && <><div className="section-head"><div><p className="eyebrow">ATHLETES</p><h2>Danh sách vận động viên</h2></div><button className="primary" onClick={registerDemo}>＋ Thêm vận động viên</button></div><input className="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Tìm theo họ tên hoặc số điện thoại..."/><div className="panel table-wrap"><table><thead><tr><th>Họ và tên</th><th>Số điện thoại</th><th>Giới tính</th><th>Trình độ</th><th>Trạng thái</th><th></th></tr></thead><tbody>{filteredPlayers.map(p=><tr key={p.id}><td><b>{p.name}</b></td><td>{p.phone}</td><td>{p.gender}</td><td>{p.level}</td><td><span className={p.approved?"status":"status pending"}>{p.approved?"Đã duyệt":"Chờ duyệt"}</span></td><td>{!p.approved&&<button className="small-btn" onClick={()=>approvePlayer(p.id)}>Duyệt</button>}</td></tr>)}</tbody></table></div></>}
-      {tab==="Đăng ký" && <><div className="section-head"><div><p className="eyebrow">REGISTRATION</p><h2>Đăng ký tham gia</h2></div><button className="primary" onClick={registerDemo}>＋ Đăng ký mẫu</button></div><section className="panel"><h3>Thông tin đăng ký</h3><p>Vận động viên đăng ký bằng số điện thoại. Hồ sơ và nội dung thi đấu cần được Admin kiểm tra, duyệt trước khi đưa vào danh sách bốc thăm.</p><div className="chips">{["Đôi nam","Đôi nữ","Đôi nam nữ","Đơn nam"].map(c=><span key={c}>{c}</span>)}</div></section><section className="panel"><h3>Danh sách chờ duyệt</h3>{registrations.length===0?<p className="muted">Chưa có đăng ký nào.</p>:registrations.map(r=><div className="event-row" key={r.id}><div className="grow"><b>{r.player}</b><small>{r.event} · {r.category}</small></div><span className="status pending">{r.status}</span></div>)}</section></>}
-      {tab==="Bốc thăm & lịch" && <><div className="section-head"><div><p className="eyebrow">DRAW & SCHEDULE</p><h2>Bốc thăm và lịch thi đấu</h2></div><button className="primary" onClick={drawGroups}>⤨ Tạo bốc thăm mẫu</button></div><div className="notice warning">Bản thử nghiệm: thuật toán ghép cặp hiện chỉ tạo dữ liệu minh họa. Chưa áp dụng quy tắc hạt giống chính thức, số đội vào vòng loại hoặc tiêu chí xếp hạng.</div><section className="panel"><h3>Danh sách trận đấu</h3>{matches.length===0?<p className="muted">Chưa có trận đấu. Chọn “Tạo bốc thăm mẫu” để thử.</p>:matches.map(m=><div className="match-row" key={m.id}><span className="match-group">{m.group}</span><b>{m.home}</b><span className="vs">VS</span><b>{m.away}</b><span className="muted">{m.status}</span></div>)}</section></>}
-      {tab==="Kết quả" && <><div className="section-head"><div><p className="eyebrow">MATCH RESULTS</p><h2>Kết quả thi đấu</h2></div></div><section className="panel"><h3>Cập nhật tỷ số</h3>{matches.length===0?<p className="muted">Chưa có trận đấu để nhập kết quả.</p>:matches.map(m=><div className="event-row" key={m.id}><div className="grow"><b>{m.home}　–　{m.away}</b><small>{m.group} · {m.status} {m.score&&" · Tỷ số: "+m.score}</small></div><button className="small-btn" onClick={()=>updateScore(m.id)}>Nhập tỷ số</button></div>)}</section></>}
+      {notice && <div className="notice" role="status">{notice}</div>}
+
+      {(tab === "Tổng quan" || tab === "Giải đấu") && <>
+        <div className="section-head"><h2>{tab === "Tổng quan" ? "Giải đấu" : "Quản lý giải đấu"}</h2></div>
+        {tab === "Giải đấu" && admin && <form className="panel form-grid" onSubmit={e => submit(e, async (d, fd) => { await api("createTournament", { ...d, noiDung: fd.getAll("noiDung") }, session.token); await refresh(); }, "Đã tạo giải đấu.")}>
+          <label>Tên giải<input name="tenGiai" required /></label>
+          <label>Địa điểm<input name="diaDiem" required /></label>
+          <label>Ngày tổ chức<input type="date" name="thoiGian" required /></label>
+          <label>Hạn đăng ký<input type="date" name="hanDangKy" required /></label>
+          <label>Lệ phí (đ)<input type="number" min="0" name="lePhi" defaultValue="0" /></label>
+          <div className="full chips">{CONTENTS.map(c => <span key={c}><input type="checkbox" name="noiDung" value={c} defaultChecked /> {c}</span>)}</div>
+          <div className="full"><button className="primary" disabled={busy}>Lưu giải đấu</button></div>
+        </form>}
+        {eventList}
+      </>}
+
+      {tab === "Vận động viên" && (!admin ? <section className="panel"><p>Chỉ Admin được xem danh sách vận động viên.</p></section> : <>
+        <div className="panel table-wrap"><table><thead><tr><th>Họ và tên</th><th>Điện thoại</th><th>Giới tính</th><th>Trình độ</th><th></th></tr></thead>
+          <tbody>{players.map(p => <tr key={p.id}><td><b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
+            <td>{p.trangThai === "DA_DUYET" ? p.trinhDoXacNhan : <input id={"lv" + p.id} type="number" step="0.5" defaultValue={p.trinhDoKhai} />}</td>
+            <td>{p.trangThai === "DA_DUYET" ? <span className="status">Đã duyệt</span> : <button className="small-btn" disabled={busy} onClick={() => act("approveAthlete", { vdvId: p.id, trinhDo: document.getElementById("lv" + p.id).value }, "Đã duyệt.")}>Duyệt</button>}</td></tr>)}</tbody></table></div>
+        <section className="panel"><h3>Đăng ký giải</h3>{regs.map(r => <div className="event-row" key={r.id}>
+          <div className="grow"><b>{name(r.vdvId)}</b><small>{events.find(e => e.id === r.giaiId)?.tenGiai} · {r.noiDung} · {r.trangThai}</small></div>
+          {r.trangThai === "CHO_DUYET" && <><button className="small-btn" disabled={busy} onClick={() => act("reviewRegistration", { id: r.id, duyet: true })}>Duyệt</button>
+            <button className="small-btn" disabled={busy} onClick={() => act("reviewRegistration", { id: r.id, duyet: false })}>Từ chối</button></>}
+        </div>)}</section>
+      </>)}
+
+      {tab === "Đăng ký" && (session ? <section className="panel"><h3>Tài khoản</h3>
+        {admin ? <p>Bạn đang đăng nhập với quyền Admin.</p> : profile && <p>{profile.hoTen} · Trình độ {profile.trinhDoXacNhan || profile.trinhDoKhai} · {profile.trangThai === "DA_DUYET" ? "Đã duyệt" : "Chờ duyệt"}</p>}
+      </section> : <>
+        <form className="panel form-grid" onSubmit={e => submit(e, login)}>
+          <h3 className="full">Đăng nhập</h3>
+          <label>Số điện thoại<input name="soDienThoai" type="tel" required /></label>
+          <label>Mật khẩu<input name="matKhau" type="password" required /></label>
+          <div className="full"><button className="primary" disabled={busy}>Đăng nhập</button></div>
+        </form>
+        <form className="panel form-grid" onSubmit={e => submit(e, d => api("register", d), "Đã đăng ký. Hồ sơ đang chờ Admin duyệt.")}>
+          <h3 className="full">Đăng ký vận động viên</h3>
+          <label>Họ và tên<input name="hoTen" required /></label>
+          <label>Tên thường gọi<input name="tenThuongGoi" /></label>
+          <label>Số điện thoại<input name="soDienThoai" type="tel" required /></label>
+          <label>Mật khẩu (từ 8 ký tự)<input name="matKhau" type="password" minLength="8" required /></label>
+          <label>Giới tính<select name="gioiTinh"><option>Nam</option><option>Nữ</option></select></label>
+          <label>Trình độ (nam từ 2.5, nữ từ 2.0)<input name="trinhDo" type="number" min="2" max="8" step="0.5" required /></label>
+          <div className="full"><button className="primary" disabled={busy}>Gửi đăng ký</button></div>
+        </form>
+      </>)}
+
+      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <>
+        <div className="notice warning">Bản minh họa: trận đấu và tỷ số chỉ lưu trên trình duyệt này, chưa theo nội dung, bảng hay hạt giống.</div>
+        {tab === "Bốc thăm & lịch" && admin && <button className="primary" onClick={draw}>⤨ Tạo bốc thăm mẫu</button>}
+        <section className="panel">{matches.length === 0 ? <p className="muted">Chưa có trận đấu.</p> : matches.map(m => <div className="event-row" key={m.id}>
+          <div className="grow"><b>{m.home} – {m.away}</b><small>{m.score || "Chưa có kết quả"}</small></div>
+          {tab === "Kết quả" && admin && <button className="small-btn" onClick={() => score(m.id)}>Nhập tỷ số</button>}
+        </div>)}</section>
+      </>}
     </main>
     <footer>© 2027 PICKLEBALL TOURNAMENT <span>·</span> NTT</footer>
   </div>;
 }
-function Stat({label,value,icon}) { return <div className="stat-card"><span>{icon}</span><div><strong>{value}</strong><small>{label}</small></div></div>; }
-createRoot(document.getElementById("root")).render(<App/>);
+createRoot(document.getElementById("root")).render(<App />);
