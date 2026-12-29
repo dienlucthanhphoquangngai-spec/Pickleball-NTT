@@ -45,6 +45,7 @@ export function TournamentAdmin({ ev, busy, act, contents, setNotice }) {
       <label>Hạn đăng ký<input type="date" name="hanDangKy" defaultValue={ev.hanDangKy} required /></label>
       <label>Lệ phí (đ)<input type="number" min="0" name="lePhi" defaultValue={ev.lePhi} /></label>
       <div className="full chips">{contents.map(c => <span key={c}><input type="checkbox" name="noiDung" value={c} defaultChecked={String(ev.noiDung).split(", ").includes(c)} /> {c}</span>)}</div>
+      <label className="full">Điều lệ giải (nội quy)<textarea name="dieuLe" rows="10" maxLength="20000" defaultValue={ev.dieuLe} /></label>
       <div className="full"><button className="primary" disabled={busy}>Lưu thay đổi</button></div>
     </form>}
   </div>;

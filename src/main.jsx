@@ -67,6 +67,7 @@ function App() {
       {ev.apPhichUrl && <img className="poster" src={ev.apPhichUrl} alt={"Áp phích " + ev.tenGiai} />}
       <h3>{ev.tenGiai} {ev.trangThai === "DONG" && <small>(Đã đóng đăng ký)</small>}</h3>
       <p>📅 {ev.thoiGian}　📍 {ev.diaDiem}　· Lệ phí: {Number(ev.lePhi).toLocaleString("vi-VN")} đ　· Hạn đăng ký: {ev.hanDangKy}</p>
+      {ev.dieuLe && <details className="rules"><summary>📋 Điều lệ giải đấu</summary><p>{ev.dieuLe}</p></details>}
       <div className="chips">{String(ev.noiDung).split(", ").map(c => session?.vaiTro === "VDV"
         ? <button className="small-btn" disabled={busy} key={c} onClick={() => act("registerTournament", { giaiId: ev.id, noiDung: c }, "Đã gửi đăng ký, chờ Admin duyệt.")}>Đăng ký {c}</button>
         : <span key={c}>{c}</span>)}</div>
@@ -90,6 +91,7 @@ function App() {
           <label>Hạn đăng ký<input type="date" name="hanDangKy" required /></label>
           <label>Lệ phí (đ)<input type="number" min="0" name="lePhi" defaultValue="0" /></label>
           <div className="full chips">{CONTENTS.map(c => <span key={c}><input type="checkbox" name="noiDung" value={c} defaultChecked /> {c}</span>)}</div>
+          <label className="full">Điều lệ giải (nội quy)<textarea name="dieuLe" rows="8" maxLength="20000" /></label>
           <div className="full"><button className="primary" disabled={busy}>Lưu giải đấu</button></div>
         </form>}
         {eventList}
