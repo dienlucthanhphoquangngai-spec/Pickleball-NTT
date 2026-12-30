@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Stats from "./stats.jsx";
 
 function Match({ m, result, canScore, busy, onSave }) {
   const [a, setA] = useState(m.diem1), [b, setB] = useState(m.diem2);
@@ -11,7 +12,7 @@ function Match({ m, result, canScore, busy, onSave }) {
   </div>;
 }
 
-export default function Draw({ result, admin, token, events, api, run, busy }) {
+export default function Draw({ regs, players, result, admin, token, events, api, run, busy }) {
   const [pick, setPick] = useState("");
   const [data, setData] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -37,6 +38,7 @@ export default function Draw({ result, admin, token, events, api, run, busy }) {
 
   return <>
     <select className="picker" value={pick} onChange={e => setPick(e.target.value)}>{options.map((o, i) => <option key={o.label} value={i}>{o.label}</option>)}</select>
+    {!result && admin && <Stats events={events} regs={regs} players={players} token={token} api={api} run={run} scope={id} />}
     {!result && admin && <section className="panel form-grid">
       {choose("soBang", "Số bảng", [1, 2, 3, 4, 6, 8])}{choose("diem", "Điểm mỗi trận", [11, 15, 21])}{choose("vaoVong", "Số đội mỗi bảng vào trong", [1, 2])}
       <div className="full"><button className="primary" disabled={busy} onClick={() => run(async () => setPreview(await api("previewDraw", { ...id, soBang: form.soBang }, token)))}>⤨ Bốc thăm thử</button></div>

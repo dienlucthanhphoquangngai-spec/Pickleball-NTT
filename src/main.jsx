@@ -127,10 +127,10 @@ function App() {
       </section><ChangePassword busy={busy} submit={submit} save={d => api("changePassword", d, session.token)} /></>
         : <Auth busy={busy} submit={submit} login={login} api={api} setNotice={setNotice} />)}
 
-      {tab === "Ghép đôi" && (session ? <Pairing token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
+      {tab === "Ghép đôi" && (session ? <Pairing regs={regs} players={players} token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
         : <section className="panel"><p>Vui lòng đăng nhập để ghép đôi.</p></section>)}
 
-      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
+      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw regs={regs} players={players} key={tab} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
     </main>
     {featured && !admin && !closedPoster && <div className="overlay" role="dialog" aria-modal="true" aria-label={featured.tenGiai} onClick={() => setClosedPoster(true)}>
       <div className="overlay-box" onClick={e => e.stopPropagation()}>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import Stats from "./stats.jsx";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đôi hỗn hợp"];
 
 // Giảm dần kích thước đến khi ảnh vừa một ô Google Sheets
@@ -51,7 +52,7 @@ export function TournamentAdmin({ ev, busy, act, contents, setNotice }) {
   </div>;
 }
 
-export default function Pairing({ token, admin, events, api, run, busy }) {
+export default function Pairing({ regs, players, token, admin, events, api, run, busy }) {
   const [data, setData] = useState(null);
   const [first, setFirst] = useState({});
   const refresh = async () => setData(await api("listPairing", {}, token));
@@ -62,9 +63,10 @@ export default function Pairing({ token, admin, events, api, run, busy }) {
     free: data.free.filter(f => f.giaiId === ev.id && f.noiDung === c),
     pairs: data.pairs.filter(p => p.giaiId === ev.id && p.noiDung === c) }))).filter(g => g.free.length || g.pairs.length);
   const label = p => `${p.ten} (${p.trinhDo})`;
-  if (!groups.length) return <section className="panel"><p>Hiện không có nội dung đôi nào cần ghép.</p></section>;
+  const stats = admin && <Stats events={events} regs={regs} players={players} pairs={data.pairs} />;
+  if (!groups.length) return <>{stats}<section className="panel"><p>Hiện không có nội dung đôi nào cần ghép.</p></section></>;
 
-  return groups.map(({ ev, c, key, free, pairs }) => {
+  const cards = groups.map(({ ev, c, key, free, pairs }) => {
     const chosen = admin ? free.find(f => f.vdvId === first[key]) : free.find(f => f.vdvId === data.me);
     const partners = chosen ? free.filter(f => f.vdvId !== chosen.vdvId && (c === "Đôi hỗn hợp" || (c === "Đôi nam nữ" ? f.gioiTinh !== chosen.gioiTinh : f.gioiTinh === chosen.gioiTinh))) : [];
     return <section className="panel" key={key}>
@@ -81,4 +83,5 @@ export default function Pairing({ token, admin, events, api, run, busy }) {
       {admin && <p className="muted">Chưa có cặp: {free.length} người.</p>}
     </section>;
   });
+  return <>{stats}{cards}</>;
 }
