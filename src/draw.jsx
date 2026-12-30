@@ -1,19 +1,22 @@
 import React, { useEffect, useState } from "react";
-import Stats from "./stats.jsx";
 
 function Match({ m, result, canScore, busy, onSave, onForfeit }) {
   const [a, setA] = useState(m.diem1), [b, setB] = useState(m.diem2);
-  return <div className="event-row">
-    <div className="grow"><b>{m.a || "Chờ đội thắng"} – {m.b || "Chờ đội thắng"}</b>
-      <small>{m.vong === "BANG" ? "Bảng " + m.bang : "Loại trực tiếp"}{m.diem1 !== "" && ` · ${m.diem1}-${m.diem2}`}</small></div>
-    {result && canScore && m.a && m.b && <><input className="score" type="number" min="0" value={a} onChange={e => setA(e.target.value)} />
-      <input className="score" type="number" min="0" value={b} onChange={e => setB(e.target.value)} />
+  const edit = result && canScore && m.a && m.b;
+  const played = m.diem1 !== "";
+  return <div className="match">
+    <div className="team">{m.a || "Chờ đội thắng"}</div>
+    {edit ? <div className="scores">
+      <input aria-label={"Điểm " + m.a} type="number" min="0" value={a} onChange={e => setA(e.target.value)} />
+      <input aria-label={"Điểm " + m.b} type="number" min="0" value={b} onChange={e => setB(e.target.value)} />
       <button className="small-btn" disabled={busy || a === "" || b === ""} onClick={() => onSave(a, b)}>Lưu</button>
-      <select value="" disabled={busy} onChange={e => onForfeit(Number(e.target.value))}><option value="">Bỏ cuộc…</option><option value="1">{m.a}</option><option value="2">{m.b}</option></select></>}
+      <select value="" disabled={busy} onChange={e => onForfeit(Number(e.target.value))}><option value="">Bỏ cuộc…</option><option value="1">{m.a}</option><option value="2">{m.b}</option></select>
+    </div> : <div className="versus">{played ? `${m.diem1} - ${m.diem2}` : "gặp"}</div>}
+    <div className="team">{m.b || "Chờ đội thắng"}</div>
   </div>;
 }
 
-export default function Draw({ regs, players, result, admin, token, events, api, run, busy }) {
+export default function Draw({ setup, result, admin, token, events, api, run, busy }) {
   const [pick, setPick] = useState("");
   const [data, setData] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -25,13 +28,13 @@ export default function Draw({ regs, players, result, admin, token, events, api,
   const id = scope ? { giaiId: scope.giaiId, noiDung: scope.noiDung } : null;
   const load = async () => {
     setData(await api("getDraw", id));
-    if (admin) setLogs(await api("history", id, token));
+    if (setup) setLogs(await api("history", id, token));
   };
   useEffect(() => {
     setData(null); setPreview(null); setTeams([]); setLogs([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
     if (id) run(async () => {
       await load();
-      if (admin && !result) setTeams((await api("previewDraw", { ...id, soBang: 1 }, token).catch(() => [[]]))[0]);
+      if (setup) setTeams((await api("previewDraw", { ...id, soBang: 1 }, token).catch(() => [[]]))[0]);
     });
   }, [scope?.label]);
   const send = (action, body, done) => run(async () => { await api(action, body, token); setPreview(null); await load(); }, done);
@@ -50,9 +53,9 @@ export default function Draw({ regs, players, result, admin, token, events, api,
     {list.map(v => <option key={v} value={v}>{v}</option>)}</select></label>;
 
   return <>
+    {setup && <h3>🎲 Bốc thăm chia bảng (chỉ Admin)</h3>}
     <select className="picker" value={pick} onChange={e => setPick(e.target.value)}>{options.map((o, i) => <option key={o.label} value={i}>{o.label}</option>)}</select>
-    {!result && admin && <Stats events={events} regs={regs} players={players} token={token} api={api} run={run} scope={id} />}
-    {!result && admin && <section className="panel form-grid">
+    {setup && <section className="panel form-grid">
       {choose("soBang", "Số bảng", [1, 2, 3, 4, 6, 8])}{choose("diem", "Điểm mỗi trận", [11, 15, 21])}
       <label>Số đội mỗi bảng vào trong<input type="number" min="1" value={form.vaoVong} onChange={e => setForm({ ...form, vaoVong: Number(e.target.value) })} /></label>
       {[["hatGiong1", "🔒 Hạt giống bảng A"], ["hatGiong2", form.soBang === 4 ? "🔒 Hạt giống bảng D" : "🔒 Hạt giống bảng cuối"]].map(([key, label]) =>
@@ -71,15 +74,16 @@ export default function Draw({ regs, players, result, admin, token, events, api,
         send("saveDraw", { ...id, ...form, lyDo, groups: preview.map(g => g.map(t => t.id)) }, "Đã công bố bốc thăm.");
       }}>{data?.groups.length ? "Chốt bốc thăm lại" : "Chốt và công bố"}</button>
     </section>}
-    {data && !data.groups.length && <section className="panel"><p>Chưa công bố bốc thăm.</p></section>}
-    {champion && <div className="notice">🏆 Vô địch: <b>{champion}</b></div>}
+    {setup && data?.groups.length > 0 && <p className="notice">Đã công bố {data.groups.length} bảng. Xem lịch ở tab Bốc thăm &amp; lịch.</p>}
+    {!setup && data && !data.groups.length && <section className="panel"><p>Chưa công bố bốc thăm.</p></section>}
+    {!setup && champion && <div className="notice">🏆 Vô địch: <b>{champion}</b></div>}
     {result && rounds.length > 0 && <section className="panel bracket">{rounds.map(r => <div key={r}><h4>{roundName(r)}</h4>{ko.filter(m => m.vong === r).sort((x, y) => x.bang - y.bang).map(match)}</div>)}</section>}
-    {data?.groups.map(g => <section className="panel table-wrap" key={g.ten}><h3>Bảng {g.ten}</h3>
+    {!setup && data?.groups.map(g => <section className="panel table-wrap" key={g.ten}><h3>Bảng {g.ten}</h3>
       <table><thead><tr><th>Hạng</th><th>Đội</th><th>Trận</th><th>Thắng</th><th>Hiệu số</th></tr></thead>
         <tbody>{g.hang.map((t, i) => <tr key={t.id}><td>{i + 1}</td><td>{t.ten}</td><td>{t.tran}</td><td>{t.thang}</td><td>{t.hieuSo}</td></tr>)}</tbody></table>
-      {data.matches.filter(m => m.vong === "BANG" && m.bang === g.ten).map(match)}
+      <div className="matches">{data.matches.filter(m => m.vong === "BANG" && m.bang === g.ten).map(match)}</div>
     </section>)}
-    {admin && logs.length > 0 && <details className="panel rules"><summary>🕘 Lịch sử bốc thăm và thay đổi ({logs.length})</summary>
+    {setup && logs.length > 0 && <details className="panel rules"><summary>🕘 Lịch sử bốc thăm và thay đổi ({logs.length})</summary>
       {logs.map(l => <p key={l.id}><b>{l.hanhDong}</b> · {new Date(l.ngayTao).toLocaleString("vi-VN")}{"\n"}{l.chiTiet}</p>)}</details>}
     {result && data?.groups.length > 0 && !rounds.length && <p className="muted">Nhánh loại trực tiếp tự tạo khi vòng bảng đủ kết quả.</p>}
   </>;

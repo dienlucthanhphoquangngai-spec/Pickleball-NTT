@@ -37,3 +37,9 @@ textarea{display:block;width:100%;box-sizing:border-box;padding:10px;font:inheri
 .stat-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:12px 0}
 .stat-cards>div{border:1px solid #e3e8ef;border-radius:10px;padding:10px;text-align:center}.stat-cards small{display:block;color:#64748b}.stat-cards b{font-size:1.5rem}
 .tag{padding:3px 10px;border-radius:20px;white-space:nowrap}.tag.ok{background:#e6f7ee;color:#067647}.tag.wait{background:#fff4e5;color:#b45309}.tag.bad{background:#fdecec;color:#b91c1c}
+.matches{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px}
+.match{border:1px solid #e3e8ef;border-radius:12px;padding:12px;margin-bottom:8px;min-width:0}
+.matches .match{margin:0}.match .team{color:#c8102e;font-weight:700;line-height:1.4}
+.match .versus{margin:6px 0;color:#64748b;font-weight:700}
+.scores{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.scores input{width:64px;margin:0;padding:8px;box-sizing:border-box}.scores select{width:auto;max-width:120px;margin:0;padding:8px}
