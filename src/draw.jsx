@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
 import Stats from "./stats.jsx";
 
-function Match({ m, result, canScore, busy, onSave }) {
+function Match({ m, result, canScore, busy, onSave, onForfeit }) {
   const [a, setA] = useState(m.diem1), [b, setB] = useState(m.diem2);
   return <div className="event-row">
     <div className="grow"><b>{m.a || "Chờ đội thắng"} – {m.b || "Chờ đội thắng"}</b>
       <small>{m.vong === "BANG" ? "Bảng " + m.bang : "Loại trực tiếp"}{m.diem1 !== "" && ` · ${m.diem1}-${m.diem2}`}</small></div>
     {result && canScore && m.a && m.b && <><input className="score" type="number" min="0" value={a} onChange={e => setA(e.target.value)} />
       <input className="score" type="number" min="0" value={b} onChange={e => setB(e.target.value)} />
-      <button className="small-btn" disabled={busy || a === "" || b === ""} onClick={() => onSave(a, b)}>Lưu</button></>}
+      <button className="small-btn" disabled={busy || a === "" || b === ""} onClick={() => onSave(a, b)}>Lưu</button>
+      <select value="" disabled={busy} onChange={e => onForfeit(Number(e.target.value))}><option value="">Bỏ cuộc…</option><option value="1">{m.a}</option><option value="2">{m.b}</option></select></>}
   </div>;
 }
 
@@ -18,12 +19,16 @@ export default function Draw({ regs, players, result, admin, token, events, api,
   const [preview, setPreview] = useState(null);
   const [form, setForm] = useState({ soBang: 4, diem: 11, vaoVong: 2, hatGiong1: "", hatGiong2: "" });
   const [teams, setTeams] = useState([]);
+  const [logs, setLogs] = useState([]);
   const options = events.flatMap(ev => String(ev.noiDung).split(", ").map(c => ({ giaiId: ev.id, noiDung: c, label: ev.tenGiai + " · " + c })));
   const scope = options[pick === "" ? 0 : pick];
   const id = scope ? { giaiId: scope.giaiId, noiDung: scope.noiDung } : null;
-  const load = async () => setData(await api("getDraw", id));
+  const load = async () => {
+    setData(await api("getDraw", id));
+    if (admin) setLogs(await api("history", id, token));
+  };
   useEffect(() => {
-    setData(null); setPreview(null); setTeams([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
+    setData(null); setPreview(null); setTeams([]); setLogs([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
     if (id) run(async () => {
       await load();
       if (admin && !result) setTeams((await api("previewDraw", { ...id, soBang: 1 }, token).catch(() => [[]]))[0]);
@@ -39,7 +44,8 @@ export default function Draw({ regs, players, result, admin, token, events, api,
   const final = rounds.length && ko.find(m => m.vong === rounds[rounds.length - 1]);
   const champion = final && final.diem1 !== "" ? (final.diem1 > final.diem2 ? final.a : final.b) : "";
   const match = m => <Match key={m.id + m.a + m.b + m.diem1 + m.diem2} m={m} result={result} canScore={admin} busy={busy}
-    onSave={(a, b) => send("enterScore", { tranId: m.id, diem1: a, diem2: b }, "Đã lưu tỷ số.")} />;
+    onSave={(a, b) => send("enterScore", { tranId: m.id, diem1: a, diem2: b }, "Đã lưu tỷ số.")}
+    onForfeit={side => { const d = data.cfg.diem; if (confirm((side === 1 ? m.a : m.b) + " bỏ cuộc? Đối thủ thắng " + d + "-0.")) send("enterScore", { tranId: m.id, diem1: side === 1 ? 0 : d, diem2: side === 1 ? d : 0, boCuoc: true }, "Đã xử bỏ cuộc."); }} />;
   const choose = (name, label, list) => <label>{label}<select value={form[name]} onChange={e => { setForm({ ...form, [name]: Number(e.target.value) }); setPreview(null); }}>
     {list.map(v => <option key={v} value={v}>{v}</option>)}</select></label>;
 
@@ -59,7 +65,11 @@ export default function Draw({ regs, players, result, admin, token, events, api,
         <div className="grow"><b>{t.ten}</b><small>Trình {Math.round(t.diem * 100) / 100}{t.hatGiong ? " · Hạt giống " + t.hatGiong : ""}</small></div>
         <select value={i} disabled={!!t.hatGiong} onChange={e => move(t, i, Number(e.target.value))}>{preview.map((_, j) => <option key={j} value={j}>Bảng {String.fromCharCode(65 + j)}</option>)}</select>
       </div>)}</div>)}
-      <button className="primary" disabled={busy} onClick={() => send("saveDraw", { ...id, ...form, groups: preview.map(g => g.map(t => t.id)) }, "Đã công bố bốc thăm.")}>Chốt và công bố</button>
+      <button className="primary" disabled={busy} onClick={() => {
+        let lyDo = "";
+        if (data?.groups.length) { lyDo = (prompt("CẢNH BÁO: bảng và lịch đã công bố sẽ bị thay bằng kết quả mới. Nhập lý do bốc thăm lại:") || "").trim(); if (!lyDo) return; }
+        send("saveDraw", { ...id, ...form, lyDo, groups: preview.map(g => g.map(t => t.id)) }, "Đã công bố bốc thăm.");
+      }}>{data?.groups.length ? "Chốt bốc thăm lại" : "Chốt và công bố"}</button>
     </section>}
     {data && !data.groups.length && <section className="panel"><p>Chưa công bố bốc thăm.</p></section>}
     {champion && <div className="notice">🏆 Vô địch: <b>{champion}</b></div>}
@@ -69,6 +79,8 @@ export default function Draw({ regs, players, result, admin, token, events, api,
         <tbody>{g.hang.map((t, i) => <tr key={t.id}><td>{i + 1}</td><td>{t.ten}</td><td>{t.tran}</td><td>{t.thang}</td><td>{t.hieuSo}</td></tr>)}</tbody></table>
       {data.matches.filter(m => m.vong === "BANG" && m.bang === g.ten).map(match)}
     </section>)}
+    {admin && logs.length > 0 && <details className="panel rules"><summary>🕘 Lịch sử bốc thăm và thay đổi ({logs.length})</summary>
+      {logs.map(l => <p key={l.id}><b>{l.hanhDong}</b> · {new Date(l.ngayTao).toLocaleString("vi-VN")}{"\n"}{l.chiTiet}</p>)}</details>}
     {result && data?.groups.length > 0 && !rounds.length && <p className="muted">Nhánh loại trực tiếp tự tạo khi vòng bảng đủ kết quả.</p>}
   </>;
 }

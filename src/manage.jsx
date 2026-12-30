@@ -74,7 +74,9 @@ export default function Pairing({ regs, players, token, admin, events, api, run,
       {pairs.map(p => <div className="event-row" key={p.id}>
         <div className="grow"><b>{label(p.a)} + {label(p.b)}</b><small>{p.trangThai === "DA_GHEP" ? "Đã ghép" : "Chờ xác nhận"}</small></div>
         {!admin && p.trangThai === "CHO_XAC_NHAN" && p.b.vdvId === data.me && <button className="small-btn" disabled={busy} onClick={() => send("respondPair", { id: p.id, dongY: true }, "Đã ghép đôi.")}>Đồng ý</button>}
-        {(admin || p.trangThai === "CHO_XAC_NHAN") && <button className="small-btn" disabled={busy} onClick={() => send("respondPair", { id: p.id, dongY: false }, "Đã hủy.")}>Hủy</button>}
+        {(admin || p.trangThai === "CHO_XAC_NHAN") && <button className="small-btn" disabled={busy} onClick={() => { if (confirm("Hủy cặp " + p.a.ten + " + " + p.b.ten + "? Nếu đã bốc thăm, cặp này bị rút khỏi bảng; bảng thiếu đội thì phải bốc lại.")) send("respondPair", { id: p.id, dongY: false }, "Đã hủy cặp."); }}>Hủy cặp</button>}
+        {admin && p.trangThai === "DA_GHEP" && [[p.a, p.b], [p.b, p.a]].map(([old, keep]) => <select key={old.vdvId} value="" disabled={busy} onChange={e => { const next = free.find(f => f.vdvId === e.target.value); if (next && confirm("Thay " + old.ten + " bằng " + next.ten + "?")) send("replaceMember", { id: p.id, oldId: old.vdvId, newId: next.vdvId }, "Đã thay vận động viên."); }}>
+          <option value="">Thay {old.ten}…</option>{free.filter(f => c === "Đôi hỗn hợp" || (f.gioiTinh === keep.gioiTinh) === (c !== "Đôi nam nữ")).map(f => <option key={f.vdvId} value={f.vdvId}>{label(f)}</option>)}</select>)}
       </div>)}
       {admin && free.length > 1 && <label>Người thứ nhất<select value={first[key] || ""} onChange={e => setFirst({ ...first, [key]: e.target.value })}>
         <option value="">Chọn vận động viên</option>{free.map(f => <option key={f.vdvId} value={f.vdvId}>{label(f)}</option>)}</select></label>}
