@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import Wheel, { PartnerWheel, PartnerList } from "./wheel.jsx";
+import Wheel, { PartnerWheel } from "./wheel.jsx";
 
 function Match({ m, result, canScore, busy, onSave, onForfeit }) {
   const [a, setA] = useState(m.diem1), [b, setB] = useState(m.diem2);
@@ -40,16 +40,13 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
       setShow(false); setPending(null); await load();
     }, "Đã công bố bốc thăm.");
   };
-  const drawPartners = () => {
-    if (!confirm("Bốc thăm đồng đội? Người thứ nhất của mỗi cặp giữ nguyên, đồng đội được bốc lại ngẫu nhiên và lưu thay cho cặp cũ.")) return;
-    run(async () => {
-      const partners = await api("drawPartners", id, token);
-      const groups = preview.map(g => g.map(t => { const p = partners.find(x => x.id === t.id); return p ? { ...t, ten: p.a + " + " + p.b, diem: p.diem } : t; }));
-      setPending({ ...mine, groups, partners });
-      setShowPartners(true);
-      await load();
-    });
-  };
+  const [pairs, setPairs] = useState([]);
+  // Chỉ trình diễn các cặp đã ghép, không thay đổi dữ liệu
+  const drawPartners = () => run(async () => {
+    const list = await api("teamList", id, token);
+    setPairs(list.map(t => { const [a, ...b] = t.ten.split(" + "); return { id: t.id, a, b: b.join(" + ") }; }));
+    setShowPartners(true);
+  });
   const load = async () => {
     setData(await api("getDraw", id));
     if (setup) setLogs(await api("history", id, token));
@@ -99,8 +96,7 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
         {scope.noiDung !== "Đơn nam" && <button className="primary" disabled={busy || !data} onClick={drawPartners}>🤝 Bốc thăm đồng đội</button>}
         <button className="primary" disabled={busy || !data} onClick={() => setShow(true)}>🎡 Bắt đầu bốc thăm</button></div>
       : <p className="muted">Bốc thăm thử ở tab Ghép đôi trước, rồi quay lại đây để trình chiếu.</p>)}
-    {!setup && !result && admin && mine?.partners && <section className="panel"><h3>Danh sách vận động viên và đồng đội vừa bốc</h3><PartnerList pairs={mine.partners} /></section>}
-    {showPartners && mine?.partners && <PartnerWheel pairs={mine.partners} onClose={() => setShowPartners(false)} />}
+    {showPartners && <PartnerWheel pairs={pairs} onClose={() => setShowPartners(false)} />}
     {show && mine && <Wheel groups={preview} busy={busy} onClose={() => setShow(false)} onPublish={publish} publishLabel={data?.groups.length ? "Công bố bốc thăm lại" : "Công bố kết quả"} />}
     {setup && data?.groups.length > 0 && <p className="notice">Đã công bố {data.groups.length} bảng. Xem lịch ở tab Bốc thăm &amp; lịch.</p>}
     {!setup && data && !data.groups.length && <section className="panel"><p>Chưa công bố bốc thăm.</p></section>}
