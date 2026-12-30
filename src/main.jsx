@@ -20,6 +20,8 @@ async function api(action, data, token) {
   if (!out.ok) throw new Error(out.error);
   return out.data;
 }
+// Bỏ dấu để gõ "phung" vẫn tìm ra "Phụng"
+const plain = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 const values = form => Object.fromEntries(new FormData(form));
 
 function App() {
@@ -31,6 +33,7 @@ function App() {
   const [regs, setRegs] = useState([]);
   const [profile, setProfile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
   const [pending, setPending] = useState(null); // kết quả bốc thử, chỉ có trên máy Admin
   const [notice, setNotice] = useState("");
   const admin = session?.vaiTro === "ADMIN" || session?.vaiTro === "ADMIN1";
@@ -76,6 +79,8 @@ function App() {
   // Đăng xuất hoặc hết phiên thì rời tab chỉ dành cho Admin
   useEffect(() => { if (!admin && (tab === "Giải đấu" || tab === "Vận động viên")) setTab("Tổng quan"); }, [admin, tab]);
   const featured = events.find(ev => ev.apPhichUrl && ev.trangThai !== "DONG");
+  const word = plain(search.trim()), digits = search.replace(/[\s.\-]/g, "");
+  const found = players.filter(p => !word || plain(p.hoTen + " " + p.tenThuongGoi).includes(word) || (/^\d+$/.test(digits) && String(p.soDienThoai || "").includes(digits)));
   const eventList = events.length === 0 ? <p className="muted">Chưa có giải đấu.</p> : events.map(ev =>
     <section className="panel event-card" key={ev.id}><div>
       {ev.apPhichUrl && <img className="poster" src={ev.apPhichUrl} alt={"Áp phích " + ev.tenGiai} />}
@@ -114,8 +119,10 @@ function App() {
 
       {tab === "Vận động viên" && (!admin ? <section className="panel"><p>Chỉ Admin được xem danh sách vận động viên.</p></section> : <>
         <ImportAthletes events={events} token={session.token} api={api} run={run} busy={busy} refresh={refresh} />
+        <input className="picker search" type="search" placeholder="🔍 Tìm theo tên hoặc số điện thoại" value={search} onChange={e => setSearch(e.target.value)} />
+        <p className="muted">{found.length}/{players.length} vận động viên</p>
         <div className="panel table-wrap"><table><thead><tr><th>Họ và tên</th><th>Điện thoại</th><th>Giới tính</th><th>Trình độ</th><th></th></tr></thead>
-          <tbody>{players.map(p => <tr key={p.id}><td>{p.anhDaiDien && <img className="avatar" src={p.anhDaiDien} alt="" />} <b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
+          <tbody>{found.map(p => <tr key={p.id}><td>{p.anhDaiDien && <img className="avatar" src={p.anhDaiDien} alt="" />} <b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
             <td>{p.trangThai === "DA_DUYET" ? p.trinhDoXacNhan : <input id={"lv" + p.id} type="text" inputMode="decimal" defaultValue={p.trinhDoKhai} />}</td>
             <td>{p.trangThai === "DA_DUYET" ? <span className="status">Đã duyệt</span> : <button className="small-btn" disabled={busy} onClick={() => act("approveAthlete", { vdvId: p.id, trinhDo: document.getElementById("lv" + p.id).value }, "Đã duyệt.")}>Duyệt</button>}
               <button className="small-btn" disabled={busy} onClick={() => { if (confirm("Cấp mật khẩu mới cho " + p.hoTen + "?")) run(async () => { const r = await api("adminResetPassword", { vdvId: p.id }, session.token); prompt("Sao chép và gửi cho vận động viên:", r.matKhau); }); }}>Cấp lại MK</button></td></tr>)}</tbody></table></div>

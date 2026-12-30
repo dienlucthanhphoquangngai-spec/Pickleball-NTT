@@ -73,3 +73,4 @@ textarea{display:block;width:100%;box-sizing:border-box;padding:10px;font:inheri
 .hero-art img{height:420px;width:auto;max-width:100%;object-fit:contain}
 .hero-art img.ball{height:130px;align-self:flex-end;margin-bottom:24px}
 @media (max-width:760px){.hero{flex-direction:column;justify-content:center;padding-top:20px}.hero-art{align-self:center}.hero-art img{height:auto;width:68vw}.hero-art img.ball{width:18vw;height:auto}}
+.search{display:block;width:100%;box-sizing:border-box;padding:12px;font:inherit;border:1px solid #ccd5df;border-radius:10px}
