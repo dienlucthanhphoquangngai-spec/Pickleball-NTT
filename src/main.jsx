@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import paddle from "./vot.png";
+import ball from "./banh.png";
 import Auth, { ChangePassword } from "./auth.jsx";
 import Draw from "./draw.jsx";
 import { UserMenu, ImportAthletes } from "./account.jsx";
@@ -89,7 +91,7 @@ function App() {
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL NTT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
       {session ? <UserMenu admin={admin} profile={profile} token={session.token} api={api} run={run} busy={busy} submit={submit} refresh={refresh} logout={logout} /> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
-    <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br /><em>Pickleball</em> chuyên nghiệp</h1></div><div className="hero-ball">🏓</div></div>
+    <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br /><em>Pickleball</em> chuyên nghiệp</h1></div><div className="hero-art"><img src={paddle} alt="Vợt pickleball" /><img className="ball" src={ball} alt="Bóng pickleball" /></div></div>
     <nav className="tabs">{tabs.filter(t => admin || (t !== "Giải đấu" && t !== "Vận động viên")).map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
       {notice && <div className="notice" role="status">{notice}</div>}
