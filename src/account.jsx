@@ -85,13 +85,15 @@ function parse(text, contents) {
     seen.add(soDienThoai);
     const level = Number(trinhDo.replace(",", "."));
     if (!(level >= (gioiTinh === "Nữ" ? 2 : 2.6) && level <= 7)) errors.push("sai trình độ");
-    if (noiDung.some(c => !contents.includes(c))) errors.push("nội dung không có trong giải đã chọn");
+    if (noiDung.length && !contents.length) errors.push("chưa chọn giải ở ô \"Đăng ký vào giải\"");
+    else if (noiDung.some(c => !contents.includes(c))) errors.push("nội dung không có trong giải đã chọn");
     return { hoTen, gioiTinh, soDienThoai, donVi, trinhDo, noiDung, email, errors };
   });
 }
 
 export function ImportAthletes({ events, token, api, run, busy, refresh }) {
-  const [giaiId, setGiai] = useState("");
+  const [picked, setGiai] = useState(null);
+  const giaiId = picked ?? events.find(e => e.trangThai !== "DONG")?.id ?? ""; // mặc định chọn giải đang mở
   const [text, setText] = useState("");
   const [result, setResult] = useState([]);
   const ev = events.find(e => e.id === giaiId);
