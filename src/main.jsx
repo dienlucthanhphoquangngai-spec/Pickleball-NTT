@@ -29,11 +29,12 @@ function App() {
   const [regs, setRegs] = useState([]);
   const [profile, setProfile] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(null); // kết quả bốc thử, chỉ có trên máy Admin
   const [notice, setNotice] = useState("");
   const admin = session?.vaiTro === "ADMIN";
 
   function saveSession(s) {
-    setSession(s); setPlayers([]); setRegs([]); setProfile(null);
+    setSession(s); setPending(null); setPlayers([]); setRegs([]); setProfile(null);
     if (s) sessionStorage.setItem("pt-session", JSON.stringify(s)); else sessionStorage.removeItem("pt-session");
   }
   async function refresh(s = session) {
@@ -130,9 +131,9 @@ function App() {
       {tab === "Ghép đôi" && (session ? <Pairing regs={regs} players={players} token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
         : <section className="panel"><p>Vui lòng đăng nhập để ghép đôi.</p></section>)}
 
-      {tab === "Ghép đôi" && admin && <Draw setup admin token={session.token} events={events} api={api} run={run} busy={busy} />}
+      {tab === "Ghép đôi" && admin && <Draw setup admin pending={pending} setPending={setPending} goDraw={() => setTab("Bốc thăm & lịch")} token={session.token} events={events} api={api} run={run} busy={busy} />}
 
-      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
+      {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} pending={pending} setPending={setPending} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
     </main>
     {featured && !admin && !closedPoster && <div className="overlay" role="dialog" aria-modal="true" aria-label={featured.tenGiai} onClick={() => setClosedPoster(true)}>
       <div className="overlay-box" onClick={e => e.stopPropagation()}>
