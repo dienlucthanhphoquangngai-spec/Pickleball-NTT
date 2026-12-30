@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import Auth, { ChangePassword } from "./auth.jsx";
 import Draw from "./draw.jsx";
+import { UserMenu, ImportAthletes } from "./account.jsx";
 import Pairing, { TournamentAdmin } from "./manage.jsx";
 
 const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
@@ -42,7 +43,10 @@ function App() {
     if (s?.vaiTro === "ADMIN") {
       setPlayers(await api("listAthletes", {}, s.token));
       setRegs(await api("listRegistrations", {}, s.token));
-    } else if (s) setProfile((await api("me", {}, s.token)).hoSo);
+    } else if (s) {
+      const me = await api("me", {}, s.token);
+      setProfile(me.hoSo && { ...me.hoSo, soDienThoai: me.soDienThoai });
+    }
   }
   async function run(task, done) {
     setBusy(true); setNotice("Đang xử lý…");
@@ -83,7 +87,7 @@ function App() {
 
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL NTT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
-      {session ? <button className="small-btn" onClick={logout}>Đăng xuất ({session.vaiTro})</button> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
+      {session ? <UserMenu admin={admin} profile={profile} token={session.token} api={api} run={run} busy={busy} submit={submit} refresh={refresh} logout={logout} /> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
     <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Quản lý giải đấu<br /><em>Pickleball</em> chuyên nghiệp</h1></div><div className="hero-ball">🏓</div></div>
     <nav className="tabs">{tabs.filter(t => admin || (t !== "Giải đấu" && t !== "Vận động viên")).map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
@@ -105,6 +109,7 @@ function App() {
       </>}
 
       {tab === "Vận động viên" && (!admin ? <section className="panel"><p>Chỉ Admin được xem danh sách vận động viên.</p></section> : <>
+        <ImportAthletes events={events} token={session.token} api={api} run={run} busy={busy} refresh={refresh} />
         <div className="panel table-wrap"><table><thead><tr><th>Họ và tên</th><th>Điện thoại</th><th>Giới tính</th><th>Trình độ</th><th></th></tr></thead>
           <tbody>{players.map(p => <tr key={p.id}><td>{p.anhDaiDien && <img className="avatar" src={p.anhDaiDien} alt="" />} <b>{p.hoTen}</b></td><td>{p.soDienThoai}</td><td>{p.gioiTinh}</td>
             <td>{p.trangThai === "DA_DUYET" ? p.trinhDoXacNhan : <input id={"lv" + p.id} type="text" inputMode="decimal" defaultValue={p.trinhDoKhai} />}</td>
