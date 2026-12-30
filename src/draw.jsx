@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import Wheel from "./wheel.jsx";
+import Wheel, { PartnerWheel, PartnerList } from "./wheel.jsx";
 
 function Match({ m, result, canScore, busy, onSave, onForfeit }) {
   const [a, setA] = useState(m.diem1), [b, setB] = useState(m.diem2);
@@ -21,6 +21,7 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
   const [pick, setPick] = useState("");
   const [data, setData] = useState(null);
   const [show, setShow] = useState(false);
+  const [showPartners, setShowPartners] = useState(false);
   const [form, setForm] = useState({ soBang: 4, diem: 11, vaoVong: 2, hatGiong1: "", hatGiong2: "" });
   const [teams, setTeams] = useState([]);
   const [logs, setLogs] = useState([]);
@@ -39,12 +40,22 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
       setShow(false); setPending(null); await load();
     }, "Đã công bố bốc thăm.");
   };
+  const drawPartners = () => {
+    if (!confirm("Bốc thăm đồng đội? Người thứ nhất của mỗi cặp giữ nguyên, đồng đội được bốc lại ngẫu nhiên và lưu thay cho cặp cũ.")) return;
+    run(async () => {
+      const partners = await api("drawPartners", id, token);
+      const groups = preview.map(g => g.map(t => { const p = partners.find(x => x.id === t.id); return p ? { ...t, ten: p.a + " + " + p.b, diem: p.diem } : t; }));
+      setPending({ ...mine, groups, partners });
+      setShowPartners(true);
+      await load();
+    });
+  };
   const load = async () => {
     setData(await api("getDraw", id));
     if (setup) setLogs(await api("history", id, token));
   };
   useEffect(() => {
-    setData(null); setShow(false); setTeams([]); setLogs([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
+    setData(null); setShow(false); setShowPartners(false); setTeams([]); setLogs([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
     if (id) run(async () => {
       await load();
       if (setup) setTeams((await api("previewDraw", { ...id, soBang: 1 }, token).catch(() => [[]]))[0]);
@@ -84,8 +95,12 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
       <button className="primary" onClick={goDraw}>➡ Đưa sang tab Bốc thăm &amp; lịch</button>
     </section>}
     {!setup && !result && admin && (mine
-      ? <button className="primary" disabled={busy || !data} onClick={() => setShow(true)}>🎡 Bắt đầu bốc thăm</button>
+      ? <div className="draw-actions">
+        {scope.noiDung !== "Đơn nam" && <button className="primary" disabled={busy || !data} onClick={drawPartners}>🤝 Bốc thăm đồng đội</button>}
+        <button className="primary" disabled={busy || !data} onClick={() => setShow(true)}>🎡 Bắt đầu bốc thăm</button></div>
       : <p className="muted">Bốc thăm thử ở tab Ghép đôi trước, rồi quay lại đây để trình chiếu.</p>)}
+    {!setup && !result && admin && mine?.partners && <section className="panel"><h3>Danh sách vận động viên và đồng đội vừa bốc</h3><PartnerList pairs={mine.partners} /></section>}
+    {showPartners && mine?.partners && <PartnerWheel pairs={mine.partners} onClose={() => setShowPartners(false)} />}
     {show && mine && <Wheel groups={preview} busy={busy} onClose={() => setShow(false)} onPublish={publish} publishLabel={data?.groups.length ? "Công bố bốc thăm lại" : "Công bố kết quả"} />}
     {setup && data?.groups.length > 0 && <p className="notice">Đã công bố {data.groups.length} bảng. Xem lịch ở tab Bốc thăm &amp; lịch.</p>}
     {!setup && data && !data.groups.length && <section className="panel"><p>Chưa công bố bốc thăm.</p></section>}
