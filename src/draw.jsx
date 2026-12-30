@@ -16,12 +16,19 @@ export default function Draw({ regs, players, result, admin, token, events, api,
   const [pick, setPick] = useState("");
   const [data, setData] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [form, setForm] = useState({ soBang: 2, diem: 11, vaoVong: 2 });
+  const [form, setForm] = useState({ soBang: 4, diem: 11, vaoVong: 2, hatGiong1: "", hatGiong2: "" });
+  const [teams, setTeams] = useState([]);
   const options = events.flatMap(ev => String(ev.noiDung).split(", ").map(c => ({ giaiId: ev.id, noiDung: c, label: ev.tenGiai + " · " + c })));
   const scope = options[pick === "" ? 0 : pick];
   const id = scope ? { giaiId: scope.giaiId, noiDung: scope.noiDung } : null;
   const load = async () => setData(await api("getDraw", id));
-  useEffect(() => { setData(null); setPreview(null); if (id) run(load); }, [scope?.label]);
+  useEffect(() => {
+    setData(null); setPreview(null); setTeams([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
+    if (id) run(async () => {
+      await load();
+      if (admin && !result) setTeams((await api("previewDraw", { ...id, soBang: 1 }, token).catch(() => [[]]))[0]);
+    });
+  }, [scope?.label]);
   const send = (action, body, done) => run(async () => { await api(action, body, token); setPreview(null); await load(); }, done);
   if (!scope) return <section className="panel"><p>Chưa có giải đấu.</p></section>;
 
@@ -33,20 +40,24 @@ export default function Draw({ regs, players, result, admin, token, events, api,
   const champion = final && final.diem1 !== "" ? (final.diem1 > final.diem2 ? final.a : final.b) : "";
   const match = m => <Match key={m.id + m.a + m.b + m.diem1 + m.diem2} m={m} result={result} canScore={admin} busy={busy}
     onSave={(a, b) => send("enterScore", { tranId: m.id, diem1: a, diem2: b }, "Đã lưu tỷ số.")} />;
-  const choose = (name, label, list) => <label>{label}<select value={form[name]} onChange={e => setForm({ ...form, [name]: Number(e.target.value) })}>
+  const choose = (name, label, list) => <label>{label}<select value={form[name]} onChange={e => { setForm({ ...form, [name]: Number(e.target.value) }); setPreview(null); }}>
     {list.map(v => <option key={v} value={v}>{v}</option>)}</select></label>;
 
   return <>
     <select className="picker" value={pick} onChange={e => setPick(e.target.value)}>{options.map((o, i) => <option key={o.label} value={i}>{o.label}</option>)}</select>
     {!result && admin && <Stats events={events} regs={regs} players={players} token={token} api={api} run={run} scope={id} />}
     {!result && admin && <section className="panel form-grid">
-      {choose("soBang", "Số bảng", [1, 2, 3, 4, 6, 8])}{choose("diem", "Điểm mỗi trận", [11, 15, 21])}{choose("vaoVong", "Số đội mỗi bảng vào trong", [1, 2])}
-      <div className="full"><button className="primary" disabled={busy} onClick={() => run(async () => setPreview(await api("previewDraw", { ...id, soBang: form.soBang }, token)))}>⤨ Bốc thăm thử</button></div>
+      {choose("soBang", "Số bảng", [1, 2, 3, 4, 6, 8])}{choose("diem", "Điểm mỗi trận", [11, 15, 21])}
+      <label>Số đội mỗi bảng vào trong<input type="number" min="1" value={form.vaoVong} onChange={e => setForm({ ...form, vaoVong: Number(e.target.value) })} /></label>
+      {[["hatGiong1", "🔒 Hạt giống bảng A"], ["hatGiong2", form.soBang === 4 ? "🔒 Hạt giống bảng D" : "🔒 Hạt giống bảng cuối"]].map(([key, label]) =>
+        <label key={key}>{label}<select value={form[key]} onChange={e => { setForm({ ...form, [key]: e.target.value }); setPreview(null); }}>
+          <option value="">Không chọn</option>{teams.map(t => <option key={t.id} value={t.id}>{t.ten} ({Math.round(t.diem * 100) / 100})</option>)}</select></label>)}
+      <div className="full"><button className="primary" disabled={busy} onClick={() => run(async () => setPreview(await api("previewDraw", { ...id, ...form }, token)))}>⤨ Bốc thăm thử</button></div>
     </section>}
     {preview && <section className="panel"><h3>Xem trước (chưa công bố)</h3>
       {preview.map((g, i) => <div key={i}><h4>Bảng {String.fromCharCode(65 + i)}</h4>{g.map(t => <div className="event-row" key={t.id}>
         <div className="grow"><b>{t.ten}</b><small>Trình {Math.round(t.diem * 100) / 100}{t.hatGiong ? " · Hạt giống " + t.hatGiong : ""}</small></div>
-        <select value={i} onChange={e => move(t, i, Number(e.target.value))}>{preview.map((_, j) => <option key={j} value={j}>Bảng {String.fromCharCode(65 + j)}</option>)}</select>
+        <select value={i} disabled={!!t.hatGiong} onChange={e => move(t, i, Number(e.target.value))}>{preview.map((_, j) => <option key={j} value={j}>Bảng {String.fromCharCode(65 + j)}</option>)}</select>
       </div>)}</div>)}
       <button className="primary" disabled={busy} onClick={() => send("saveDraw", { ...id, ...form, groups: preview.map(g => g.map(t => t.id)) }, "Đã công bố bốc thăm.")}>Chốt và công bố</button>
     </section>}
@@ -58,6 +69,6 @@ export default function Draw({ regs, players, result, admin, token, events, api,
         <tbody>{g.hang.map((t, i) => <tr key={t.id}><td>{i + 1}</td><td>{t.ten}</td><td>{t.tran}</td><td>{t.thang}</td><td>{t.hieuSo}</td></tr>)}</tbody></table>
       {data.matches.filter(m => m.vong === "BANG" && m.bang === g.ten).map(match)}
     </section>)}
-    {result && admin && data?.groups.length > 0 && !rounds.length && <button className="primary" disabled={busy} onClick={() => send("makeKnockout", id, "Đã tạo vòng loại trực tiếp.")}>Tạo vòng loại trực tiếp</button>}
+    {result && data?.groups.length > 0 && !rounds.length && <p className="muted">Nhánh loại trực tiếp tự tạo khi vòng bảng đủ kết quả.</p>}
   </>;
 }
