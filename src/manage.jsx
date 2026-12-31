@@ -74,6 +74,7 @@ export default function Pairing({ regs, players, token, admin, events, api, run,
       {pairs.map((p, i) => <div className="event-row" key={p.id}><span className="stt">{i + 1}.</span>
         <div className="grow"><b>{label(p.a)} + {label(p.b)}</b><small>{p.trangThai === "DA_GHEP" ? "Đã ghép" : "Chờ xác nhận"}</small></div>
         {!admin && p.trangThai === "CHO_XAC_NHAN" && p.b.vdvId === data.me && <button className="small-btn" disabled={busy} onClick={() => send("respondPair", { id: p.id, dongY: true }, "Đã ghép đôi.")}>Đồng ý</button>}
+        {admin && p.trangThai === "CHO_XAC_NHAN" && <button className="small-btn" disabled={busy} onClick={() => send("respondPair", { id: p.id, dongY: true }, "Đã duyệt cặp.")}>Duyệt cặp</button>}
         {(admin || p.trangThai === "CHO_XAC_NHAN") && <button className="small-btn" disabled={busy} onClick={() => { if (confirm("Hủy cặp " + p.a.ten + " + " + p.b.ten + "? Nếu đã bốc thăm, cặp này bị rút khỏi bảng; bảng thiếu đội thì phải bốc lại.")) send("respondPair", { id: p.id, dongY: false }, "Đã hủy cặp."); }}>Hủy cặp</button>}
         {admin && p.trangThai === "DA_GHEP" && <select value="" disabled={busy || !free.length} onChange={e => {
           const [oldId, newId] = e.target.value.split("|");
