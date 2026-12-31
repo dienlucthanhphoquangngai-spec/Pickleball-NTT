@@ -22,9 +22,10 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
   const [data, setData] = useState(null);
   const [show, setShow] = useState(false);
   const [showPartners, setShowPartners] = useState(false);
-  const [form, setForm] = useState({ soBang: 4, diem: 11, vaoVong: 2, hatGiong1: "", hatGiong2: "" });
+  const [form, setForm] = useState({ soBang: 4, diem: 11, vaoVong: 2, seeds: [] });
   const [teams, setTeams] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [ready, setReady] = useState(null); // kết quả bốc thử lưu trên máy chủ
   const options = events.flatMap(ev => String(ev.noiDung).split(", ").map(c => ({ giaiId: ev.id, noiDung: c, label: ev.tenGiai + " · " + c })));
   const waiting = pending ? options.findIndex(o => o.giaiId === pending.giaiId && o.noiDung === pending.noiDung) : -1;
   const scope = options[pick === "" ? Math.max(waiting, 0) : pick];
@@ -36,23 +37,24 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
     let lyDo = "";
     if (data?.groups.length) { lyDo = (prompt("CẢNH BÁO: bảng và lịch đã công bố sẽ bị thay bằng kết quả mới. Nhập lý do bốc thăm lại:") || "").trim(); if (!lyDo) return; }
     run(async () => {
-      await api("saveDraw", { ...id, ...mine.form, lyDo, groups: preview.map(g => g.map(t => t.id)) }, token);
-      setShow(false); setPending(null); await load();
+      await api("saveDraw", { ...id, fromPending: true, lyDo }, token);
+      setShow(false); setPending?.(null); await load();
     }, "Đã công bố bốc thăm.");
   };
   const [pairs, setPairs] = useState([]);
   // Chỉ trình diễn các cặp đã ghép, không thay đổi dữ liệu
   const drawPartners = () => run(async () => {
-    const list = await api("teamList", id, token);
+    const list = await api("revealPartners", id, token);
     setPairs(list.map(t => { const [a, ...b] = t.ten.split(" + "); return { id: t.id, a, b: b.join(" + ") }; }));
     setShowPartners(true);
   });
   const load = async () => {
     setData(await api("getDraw", id));
     if (setup) setLogs(await api("history", id, token));
+    else if (admin && !result) setReady(await api("getPending", id, token));
   };
   useEffect(() => {
-    setData(null); setShow(false); setShowPartners(false); setTeams([]); setLogs([]); setForm(f => ({ ...f, hatGiong1: "", hatGiong2: "" }));
+    setData(null); setShow(false); setShowPartners(false); setTeams([]); setLogs([]); setReady(null); setForm(f => ({ ...f, seeds: [] }));
     if (id) run(async () => {
       await load();
       if (setup) setTeams((await api("previewDraw", { ...id, soBang: 1 }, token).catch(() => [[]]))[0]);
@@ -61,6 +63,10 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
   const send = (action, body, done) => run(async () => { await api(action, body, token); await load(); }, done);
   if (!scope) return <section className="panel"><p>Chưa có giải đấu.</p></section>;
 
+  const send_ = () => run(async () => {
+    await api("savePending", { ...id, form: mine.form, groups: preview.map(g => g.map(t => t.id)) }, token);
+    goDraw();
+  });
   const move = (team, from, to) => setPending({ ...mine, groups: preview.map((g, i) => i === from ? g.filter(t => t.id !== team.id) : i === to ? [...g, team] : g) });
   const ko = data ? data.matches.filter(m => m.vong !== "BANG") : [];
   const rounds = [...new Set(ko.map(m => m.vong))].sort((x, y) => x - y);
@@ -79,9 +85,10 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
     {setup && <section className="panel form-grid">
       {choose("soBang", "Số bảng", [1, 2, 3, 4, 6, 8])}{choose("diem", "Điểm mỗi trận", [11, 15, 21])}
       <label>Số đội mỗi bảng vào trong<input type="number" min="1" value={form.vaoVong} onChange={e => { setForm({ ...form, vaoVong: Number(e.target.value) }); setPreview(null); }} /></label>
-      {[["hatGiong1", "🔒 Hạt giống bảng A"], ["hatGiong2", form.soBang === 4 ? "🔒 Hạt giống bảng D" : "🔒 Hạt giống bảng cuối"]].map(([key, label]) =>
-        <label key={key}>{label}<select value={form[key]} onChange={e => { setForm({ ...form, [key]: e.target.value }); setPreview(null); }}>
-          <option value="">Không chọn</option>{teams.map(t => <option key={t.id} value={t.id}>{t.ten} ({Math.round(t.diem * 100) / 100})</option>)}</select></label>)}
+      {Array.from({ length: form.soBang }, (_, i) => <label key={i}>🔒 Hạt giống bảng {String.fromCharCode(65 + i)}{form.soBang > 1 && (i === 0 ? " (số 1)" : i === form.soBang - 1 ? " (số 2)" : "")}
+        <select value={form.seeds[i] || ""} onChange={e => { const seeds = Array.from({ length: form.soBang }, (_, k) => form.seeds[k] || ""); seeds[i] = e.target.value; setForm({ ...form, seeds }); setPreview(null); }}>
+          <option value="">Không chọn</option>{teams.filter(t => t.id === form.seeds[i] || !form.seeds.slice(0, form.soBang).includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.ten} ({Math.round(t.diem * 100) / 100})</option>)}</select></label>)}
+      <p className="full muted">Hạt giống số 1 và số 2 nếu cùng nhất bảng chỉ gặp nhau ở chung kết.</p>
       <div className="full"><button className="primary" disabled={busy} onClick={() => run(async () => setPreview(await api("previewDraw", { ...id, ...form }, token)))}>⤨ Bốc thăm thử</button></div>
     </section>}
     {setup && preview && <section className="panel"><h3>Xem trước (chưa công bố)</h3>
@@ -89,17 +96,15 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
         <div className="grow"><b>{t.ten}</b><small>Trình {Math.round(t.diem * 100) / 100}{t.hatGiong ? " · Hạt giống " + t.hatGiong : ""}</small></div>
         <select value={i} disabled={!!t.hatGiong} onChange={e => move(t, i, Number(e.target.value))}>{preview.map((_, j) => <option key={j} value={j}>Bảng {String.fromCharCode(65 + j)}</option>)}</select>
       </div>)}</div>)}
-      <button className="primary" onClick={goDraw}>➡ Đưa sang tab Bốc thăm &amp; lịch</button>
+      <button className="primary" disabled={busy} onClick={send_}>➡ Đưa sang tab Bốc thăm &amp; lịch</button>
     </section>}
-    {!setup && !result && admin && (mine
-      ? <div className="draw-actions">
-        {scope.noiDung !== "Đơn nam" && <button className="primary" disabled={busy || !data} onClick={drawPartners}>🤝 Bốc thăm đồng đội</button>}
-        <button className="primary" disabled={busy || !data} onClick={() => setShow(true)}>🎡 Bắt đầu bốc thăm</button></div>
-      : <p className="muted">Bốc thăm thử ở tab Ghép đôi trước, rồi quay lại đây để trình chiếu.</p>)}
+    {!setup && !result && admin && ready && <div className="draw-actions">
+      {scope.noiDung !== "Đơn nam" && <button className="primary" disabled={busy || !data} onClick={drawPartners}>🤝 Bốc thăm đồng đội</button>}
+      <button className="primary" disabled={busy || !data} onClick={() => setShow(true)}>🎡 Bắt đầu bốc thăm</button></div>}
     {showPartners && <PartnerWheel pairs={pairs} onClose={() => setShowPartners(false)} />}
-    {show && mine && <Wheel groups={preview} busy={busy} onClose={() => setShow(false)} onPublish={publish} publishLabel={data?.groups.length ? "Công bố bốc thăm lại" : "Công bố kết quả"} />}
+    {show && ready && <Wheel groups={ready.groups} busy={busy} onClose={() => setShow(false)} onPublish={publish} publishLabel={data?.groups.length ? "Công bố bốc thăm lại" : "Công bố kết quả"} />}
     {setup && data?.groups.length > 0 && <p className="notice">Đã công bố {data.groups.length} bảng. Xem lịch ở tab Bốc thăm &amp; lịch.</p>}
-    {!setup && data && !data.groups.length && <section className="panel"><p>Chưa công bố bốc thăm.</p></section>}
+    {!setup && data && !data.groups.length && <section className="panel"><p className="muted">Lịch thi đấu sẽ hiển thị tại đây.</p></section>}
     {!setup && champion && <div className="notice">🏆 Vô địch: <b>{champion}</b></div>}
     {result && rounds.length > 0 && <section className="panel bracket">{rounds.map(r => <div key={r}><h4>{roundName(r)}</h4>{ko.filter(m => m.vong === r).sort((x, y) => x.bang - y.bang).map(match)}</div>)}</section>}
     {!setup && data?.groups.map(g => <section className="panel table-wrap" key={g.ten}><h3>Bảng {g.ten}</h3>

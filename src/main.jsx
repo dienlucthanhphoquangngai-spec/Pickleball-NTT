@@ -6,7 +6,7 @@ import ball from "./banh.png";
 import Auth, { ChangePassword } from "./auth.jsx";
 import Draw from "./draw.jsx";
 import { UserMenu, ImportAthletes } from "./account.jsx";
-import Pairing, { TournamentAdmin } from "./manage.jsx";
+import Pairing, { TournamentAdmin, PartnerView } from "./manage.jsx";
 
 const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đôi hỗn hợp", "Đơn nam"];
@@ -37,7 +37,7 @@ function App() {
   const [pending, setPending] = useState(null); // kết quả bốc thử, chỉ có trên máy Admin
   const [notice, setNotice] = useState("");
   const admin = session?.vaiTro === "ADMIN" || session?.vaiTro === "ADMIN1";
-  const noPairing = session?.vaiTro === "ADMIN1";
+  const limited = session?.vaiTro === "ADMIN1"; // Ghép đôi chỉ xem, đồng đội ẩn đến khi bốc
 
   function saveSession(s) {
     setSession(s); setPending(null); setPlayers([]); setRegs([]); setProfile(null);
@@ -98,7 +98,7 @@ function App() {
     <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL NTT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
       {session ? <UserMenu admin={admin} profile={profile} token={session.token} api={api} run={run} busy={busy} submit={submit} refresh={refresh} logout={logout} /> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
     <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Giải Pickleball NTT<br /><em>Giao lưu</em> Kết nối anh em </h1></div><div className="hero-art"><img src={paddle} alt="Vợt pickleball" /><img className="ball" src={ball} alt="Bóng pickleball" /></div></div>
-    <nav className="tabs">{tabs.filter(t => (admin || (t !== "Giải đấu" && t !== "Vận động viên")) && !(noPairing && t === "Ghép đôi")).map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
+    <nav className="tabs">{tabs.filter(t => (admin || (t !== "Giải đấu" && t !== "Vận động viên"))).map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
     <main>
       {notice && <div className="notice" role="status">{notice}</div>}
 
@@ -138,10 +138,11 @@ function App() {
       </section><ChangePassword busy={busy} submit={submit} save={d => api("changePassword", d, session.token)} /></>
         : <Auth busy={busy} submit={submit} login={login} api={api} setNotice={setNotice} />)}
 
-      {tab === "Ghép đôi" && !noPairing && (session ? <Pairing regs={regs} players={players} token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
+      {tab === "Ghép đôi" && limited && <PartnerView token={session.token} api={api} run={run} />}
+      {tab === "Ghép đôi" && !limited && (session ? <Pairing regs={regs} players={players} token={session.token} admin={admin} events={events} api={api} run={run} busy={busy} />
         : <section className="panel"><p>Vui lòng đăng nhập để ghép đôi.</p></section>)}
 
-      {tab === "Ghép đôi" && admin && !noPairing && <Draw setup admin pending={pending} setPending={setPending} goDraw={() => setTab("Bốc thăm & lịch")} token={session.token} events={events} api={api} run={run} busy={busy} />}
+      {tab === "Ghép đôi" && admin && !limited && <Draw setup admin pending={pending} setPending={setPending} goDraw={() => setTab("Bốc thăm & lịch")} token={session.token} events={events} api={api} run={run} busy={busy} />}
 
       {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} pending={pending} setPending={setPending} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
     </main>

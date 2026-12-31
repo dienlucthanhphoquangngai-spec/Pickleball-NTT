@@ -95,3 +95,15 @@ export default function Pairing({ regs, players, token, admin, events, api, run,
   });
   return <>{stats}{cards}</>;
 }
+
+// admin1: chỉ thấy vận động viên, đồng đội hiện sau khi bốc thăm đồng đội
+export function PartnerView({ token, api, run }) {
+  const [list, setList] = useState(null);
+  useEffect(() => { run(async () => setList(await api("partnerView", {}, token))); }, [token]);
+  if (!list) return <p className="muted">Đang tải…</p>;
+  if (!list.length) return <section className="panel"><p>Chưa có cặp đấu.</p></section>;
+  return list.map(g => <section className="panel table-wrap" key={g.key}><h3>{g.label}</h3>
+    <table><thead><tr><th>STT</th><th>Vận động viên</th><th>Đồng đội</th></tr></thead>
+      <tbody>{g.rows.map((r, i) => <tr key={r.id}><td>{i + 1}</td><td><b>{r.a}</b></td><td>{r.b || <span className="muted">Chờ bốc thăm</span>}</td></tr>)}</tbody></table>
+  </section>);
+}
