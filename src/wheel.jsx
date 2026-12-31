@@ -46,10 +46,10 @@ function Spinner({ order, title, chosen, side }) {
 const Stage = ({ onClose, children }) => <div className="overlay stage"><div className="stage-box">
   <button className="small-btn" onClick={onClose}>✕ Đóng</button>{children}</div></div>;
 
-// Hiện sẵn vận động viên; tối đa 15 dòng, quá 15 thì cuộn theo lượt quay
+// Hiện sẵn vận động viên; tối đa 20 dòng, quá 20 thì cuộn theo lượt quay
 function PartnerList({ pairs, done }) {
-  const start = Math.max(0, Math.min(done - 15, pairs.length - 15));
-  return <ol className="partners" start={start + 1}>{pairs.slice(start, start + 15).map((p, i) =>
+  const start = Math.max(0, Math.min(done - 20, pairs.length - 20));
+  return <ol className="partners" start={start + 1}>{pairs.slice(start, start + 20).map((p, i) =>
     <li key={p.id}><b>{p.a}</b> + <span>{start + i < done ? p.b : "?"}</span></li>)}</ol>;
 }
 
