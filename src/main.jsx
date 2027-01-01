@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import Banner from "./banner.jsx";
 import { DateInput, fmtDate, isoDate } from "./date.jsx";
 import paddle from "./vot.jpg";
 import ball from "./banh.png";
@@ -98,7 +99,10 @@ function App() {
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-mark">P</div><div><strong>PICKLEBALL NTT</strong><small>HỆ THỐNG QUẢN LÝ GIẢI ĐẤU</small></div></div>
       {session ? <UserMenu admin={admin} profile={profile} token={session.token} api={api} run={run} busy={busy} submit={submit} refresh={refresh} logout={logout} /> : <button className="small-btn" onClick={() => setTab("Đăng ký")}>Đăng nhập</button>}</header>
-    <div className="hero"><div><p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Giải Pickleball NTT<br /><em>Giao lưu</em> Kết nối anh em </h1></div><div className="hero-art"><img src={paddle} alt="Vợt pickleball" /><img className="ball" src={ball} alt="Bóng pickleball" /></div></div>
+    <Banner apiUrl={API} admin={admin} token={session?.token} api={api} run={run} busy={busy}
+      fallback={<div className="hero-art"><img src={paddle} alt="Vợt pickleball" /><img className="ball" src={ball} alt="Bóng pickleball" /></div>}>
+      <p className="eyebrow">NỀN TẢNG TỔ CHỨC THI ĐẤU</p><h1>Giải Pickleball NTT<br /><em>Giao lưu</em> Kết nối anh em </h1>
+    </Banner>
     <div className="sticky-bar">
       <nav className="tabs">{tabs.filter(t => (admin || (t !== "Giải đấu" && t !== "Vận động viên"))).map(t => <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>{t}</button>)}</nav>
       {notice && <div className="notice" role="status">{notice}</div>}
