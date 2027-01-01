@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import Stats from "./stats.jsx";
+import { DateInput, isoDate } from "./date.jsx";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đôi hỗn hợp"];
 
 // Giảm dần kích thước đến khi ảnh vừa một ô Google Sheets
@@ -28,7 +29,7 @@ export function TournamentAdmin({ ev, busy, act, contents, setNotice }) {
   async function save(e) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    if (await act("updateTournament", { ...Object.fromEntries(fd), id: ev.id, noiDung: fd.getAll("noiDung") }, "Đã lưu giải đấu.")) setEdit(false);
+    if (await act("updateTournament", { ...Object.fromEntries(fd), thoiGian: isoDate(fd.get("thoiGian")), hanDangKy: isoDate(fd.get("hanDangKy")), id: ev.id, noiDung: fd.getAll("noiDung") }, "Đã lưu giải đấu.")) setEdit(false);
   }
   async function poster(file) {
     if (!file) return;
@@ -42,9 +43,9 @@ export function TournamentAdmin({ ev, busy, act, contents, setNotice }) {
     {edit && <form className="form-grid" onSubmit={save}>
       <label>Tên giải<input name="tenGiai" defaultValue={ev.tenGiai} required /></label>
       <label>Địa điểm<input name="diaDiem" defaultValue={ev.diaDiem} required /></label>
-      <label>Ngày tổ chức<input type="date" name="thoiGian" defaultValue={ev.thoiGian} required /></label>
-      <label>Hạn đăng ký<input type="date" name="hanDangKy" defaultValue={ev.hanDangKy} required /></label>
-      <label>Lệ phí (đ)<input type="number" min="0" name="lePhi" defaultValue={ev.lePhi} /></label>
+      <label>Ngày tổ chức<DateInput name="thoiGian" defaultValue={ev.thoiGian} /></label>
+      <label>Hạn đăng ký<DateInput name="hanDangKy" defaultValue={ev.hanDangKy} /></label>
+      <label>Lệ phí (đ)<input name="lePhi" maxLength="100" defaultValue={ev.lePhi} /></label>
       <div className="full chips">{contents.map(c => <span key={c}><input type="checkbox" name="noiDung" value={c} defaultChecked={String(ev.noiDung).split(", ").includes(c)} /> {c}</span>)}</div>
       <label className="full">Điều lệ giải (nội quy)<textarea name="dieuLe" rows="10" maxLength="20000" defaultValue={ev.dieuLe} /></label>
       <div className="full"><button className="primary" disabled={busy}>Lưu thay đổi</button></div>

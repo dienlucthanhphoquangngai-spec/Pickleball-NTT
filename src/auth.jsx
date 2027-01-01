@@ -1,24 +1,12 @@
 import React, { useState } from "react";
+import { DateInput, isoDate } from "./date.jsx";
 
 const PROVINCES = "Hà Nội,TP. Hồ Chí Minh,Hải Phòng,Đà Nẵng,Huế,Cần Thơ,An Giang,Bắc Ninh,Cà Mau,Cao Bằng,Đắk Lắk,Điện Biên,Đồng Nai,Đồng Tháp,Gia Lai,Hà Tĩnh,Hưng Yên,Khánh Hòa,Lai Châu,Lâm Đồng,Lạng Sơn,Lào Cai,Nghệ An,Ninh Bình,Phú Thọ,Quảng Ngãi,Quảng Ninh,Quảng Trị,Sơn La,Tây Ninh,Thái Nguyên,Thanh Hóa,Tuyên Quang,Vĩnh Long".split(",");
 const fullPhone = p => { const s = p.replace(/\D/g, ""); return s.startsWith("0") ? s : "0" + s.replace(/^84/, ""); };
 const saved = () => { try { return localStorage.getItem("pt-phone") || ""; } catch { return ""; } };
 
-// Tự thêm dấu "/" khi gõ liền các số, ví dụ 29011987 thành 29/01/1987
-function typeDate(e) {
-  const el = e.target;
-  el.setCustomValidity("");
-  if (e.nativeEvent.inputType?.startsWith("delete")) return;
-  if (/^\d+$/.test(el.value.replace(/\//g, "")) && !/^\d\//.test(el.value) && !/\/\d\//.test(el.value))
-    el.value = el.value.replace(/\//g, "").slice(0, 8).replace(/^(\d{2})(\d)/, "$1/$2").replace(/^(\d{2}\/\d{2})(\d)/, "$1/$2");
-}
-// Đổi dd/mm/yyyy sang yyyy-mm-dd để lưu; trả về "" nếu ngày không có thật
-function isoDate(v) {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(v).trim());
-  if (!m) return "";
-  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`, d = new Date(iso);
-  return !isNaN(d) && d.toISOString().startsWith(iso) && +m[3] >= 1920 && d < new Date() ? iso : "";
-}
+// Ngày sinh phải có thật, từ năm 1920 và trước hôm nay
+const birthDate = v => { const iso = isoDate(v); return iso >= "1920" && iso < new Date().toISOString().slice(0, 10) ? iso : ""; };
 function Phone(props) {
   return <div className="auth-row phone"><select aria-label="Mã quốc gia"><option>Vietnam +84</option></select>
     <input name="soDienThoai" type="tel" placeholder="Số điện thoại" autoComplete="username" required {...props} /></div>;
@@ -72,9 +60,9 @@ export default function Auth({ busy, submit, login, api, setNotice }) {
 
   if (view === "register") return <form className="auth-card" onPaste={e => pick(e.clipboardData.files[0])} onSubmit={e => {
     if (!avatar) { e.preventDefault(); return setNotice("Vui lòng chọn ảnh đại diện."); }
-    if (!isoDate(e.currentTarget.ngaySinh.value)) { e.preventDefault(); return setNotice("Ngày sinh không hợp lệ, nhập theo dạng dd/mm/yyyy."); }
+    if (!birthDate(e.currentTarget.ngaySinh.value)) { e.preventDefault(); return setNotice("Ngày sinh không hợp lệ, nhập theo dạng dd/mm/yyyy."); }
     submit(e, async d => {
-      await api("register", { ...d, ngaySinh: isoDate(d.ngaySinh), soDienThoai: fullPhone(d.soDienThoai), dongY: d.dongY === "on", anhDaiDien: avatar });
+      await api("register", { ...d, ngaySinh: birthDate(d.ngaySinh), soDienThoai: fullPhone(d.soDienThoai), dongY: d.dongY === "on", anhDaiDien: avatar });
       setAvatar(""); setView("login");
     }, "Đã đăng ký. Hồ sơ đang chờ Admin duyệt.");
   }}>
@@ -90,7 +78,7 @@ export default function Auth({ busy, submit, login, api, setNotice }) {
     <input name="email" type="email" placeholder="Email (không bắt buộc, dùng khi quên mật khẩu)" />
     <Password placeholder="Mật khẩu (từ 8 ký tự)" minLength="8" autoComplete="new-password" />
     <div className="auth-row">
-      <label>Ngày sinh<input name="ngaySinh" inputMode="numeric" placeholder="dd/mm/yyyy" maxLength="10" autoComplete="bday" required onChange={typeDate} /></label>
+      <label>Ngày sinh<DateInput name="ngaySinh" autoComplete="bday" /></label>
       <label>Giới tính<select name="gioiTinh" required defaultValue=""><option value="" disabled>Giới tính</option><option>Nam</option><option>Nữ</option></select></label>
     </div>
     <input name="trinhDo" type="text" inputMode="decimal" pattern="[2-7]([.,][0-9]{1,3})?" title="Ví dụ 2.63 hoặc 2,63" placeholder="Trình độ (Nam 2.6–7, Nữ 2.0–7)" required />

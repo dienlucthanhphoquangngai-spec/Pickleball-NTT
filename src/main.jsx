@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { DateInput, fmtDate, isoDate } from "./date.jsx";
 import paddle from "./vot.jpg";
 import ball from "./banh.png";
 import Auth, { ChangePassword } from "./auth.jsx";
@@ -85,7 +86,7 @@ function App() {
     <section className="panel event-card" key={ev.id}><div>
       {ev.apPhichUrl && <img className="poster" src={ev.apPhichUrl} alt={"Áp phích " + ev.tenGiai} />}
       <h3>{ev.tenGiai} {ev.trangThai === "DONG" && <small>(Đã đóng đăng ký)</small>}</h3>
-      <p>📅 {ev.thoiGian}　📍 {ev.diaDiem}　· Lệ phí: {Number(ev.lePhi).toLocaleString("vi-VN")} đ　· Hạn đăng ký: {ev.hanDangKy}</p>
+      <p>📅 {fmtDate(ev.thoiGian)}　📍 {ev.diaDiem}　· Lệ phí: {/^\d+$/.test(ev.lePhi) ? Number(ev.lePhi).toLocaleString("vi-VN") + " đ" : ev.lePhi || "–"}　· Hạn đăng ký: {fmtDate(ev.hanDangKy)}</p>
       {ev.dieuLe && <details className="rules"><summary>📋 Điều lệ giải đấu</summary><p>{ev.dieuLe}</p></details>}
       <div className="chips">{String(ev.noiDung).split(", ").map(c => session?.vaiTro === "VDV"
         ? <button className="small-btn" disabled={busy} key={c} onClick={() => act("registerTournament", { giaiId: ev.id, noiDung: c }, "Đã gửi đăng ký, chờ Admin duyệt.")}>Đăng ký {c}</button>
@@ -106,12 +107,12 @@ function App() {
 
       {(tab === "Tổng quan" || tab === "Giải đấu") && <>
         <div className="section-head"><h2>{tab === "Tổng quan" ? "Giải đấu" : "Quản lý giải đấu"}</h2></div>
-        {tab === "Giải đấu" && admin && <form className="panel form-grid" onSubmit={e => submit(e, async (d, fd) => { await api("createTournament", { ...d, noiDung: fd.getAll("noiDung") }, session.token); await refresh(); }, "Đã tạo giải đấu.")}>
+        {tab === "Giải đấu" && admin && <form className="panel form-grid" onSubmit={e => submit(e, async (d, fd) => { await api("createTournament", { ...d, thoiGian: isoDate(d.thoiGian), hanDangKy: isoDate(d.hanDangKy), noiDung: fd.getAll("noiDung") }, session.token); await refresh(); }, "Đã tạo giải đấu.")}>
           <label>Tên giải<input name="tenGiai" required /></label>
           <label>Địa điểm<input name="diaDiem" required /></label>
-          <label>Ngày tổ chức<input type="date" name="thoiGian" required /></label>
-          <label>Hạn đăng ký<input type="date" name="hanDangKy" required /></label>
-          <label>Lệ phí (đ)<input type="number" min="0" name="lePhi" defaultValue="0" /></label>
+          <label>Ngày tổ chức<DateInput name="thoiGian" /></label>
+          <label>Hạn đăng ký<DateInput name="hanDangKy" /></label>
+          <label>Lệ phí (đ)<input name="lePhi" maxLength="100" placeholder="Ví dụ: 500.000 đ/người hoặc Miễn phí" /></label>
           <div className="full chips">{CONTENTS.map(c => <span key={c}><input type="checkbox" name="noiDung" value={c} defaultChecked /> {c}</span>)}</div>
           <label className="full">Điều lệ giải (nội quy)<textarea name="dieuLe" rows="8" maxLength="20000" /></label>
           <div className="full"><button className="primary" disabled={busy}>Lưu giải đấu</button></div>

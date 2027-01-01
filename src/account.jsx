@@ -36,7 +36,7 @@ export function UserMenu({ admin, profile, token, api, run, busy, submit, refres
       <button className="small-btn" onClick={() => setView("")}>✕ Đóng</button>
       {view === "password" && <ChangePassword busy={busy} submit={submit} save={d => api("changePassword", d, token)} />}
       {view === "history" && <><h3>Lịch sử thao tác</h3>{history.length === 0 && <p>Chưa có.</p>}{history.map((h, i) =>
-        <p key={i}><b>{h.viec} {h.noiDung}</b><br />{h.giai} · {STATUS[h.trangThai] || h.trangThai}{h.ngay && " · " + new Date(h.ngay).toLocaleDateString("vi-VN")}</p>)}</>}
+        <p key={i}><b>{h.viec} {h.noiDung}</b><br />{h.giai} · {STATUS[h.trangThai] || h.trangThai}{h.ngay && " · " + new Date(h.ngay).toLocaleDateString("en-GB")}</p>)}</>}
       {view === "profile" && profile && <form className="form-grid" onSubmit={e => submit(e, async d => { await api("updateProfile", { ...d, anhDaiDien: avatar }, token); await refresh(); setView(""); }, "Đã lưu hồ sơ.")}>
         <label className="full">{face(avatar || profile.anhDaiDien)} Đổi ảnh<input type="file" accept="image/*" onChange={async e => { if (e.target.files[0]) setAvatar(await shrink(e.target.files[0])); }} /></label>
         <label>Họ và tên<input name="hoTen" defaultValue={profile.hoTen} required /></label>

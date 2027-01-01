@@ -113,7 +113,7 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
       <div className="matches">{data.matches.filter(m => m.vong === "BANG" && m.bang === g.ten).map(match)}</div>
     </section>)}
     {setup && logs.length > 0 && <details className="panel rules"><summary>🕘 Lịch sử bốc thăm và thay đổi ({logs.length})</summary>
-      {logs.map(l => <p key={l.id}><b>{l.hanhDong}</b> · {new Date(l.ngayTao).toLocaleString("vi-VN")}{"\n"}{l.chiTiet}</p>)}</details>}
+      {logs.map(l => <p key={l.id}><b>{l.hanhDong}</b> · {new Date(l.ngayTao).toLocaleString("en-GB")}{"\n"}{l.chiTiet}</p>)}</details>}
     {result && data?.groups.length > 0 && !rounds.length && <p className="muted">Nhánh loại trực tiếp tự tạo khi vòng bảng đủ kết quả.</p>}
   </>;
 }
