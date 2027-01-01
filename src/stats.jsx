@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 
-const num = v => v ? Number(v).toFixed(2) : "–";
+const num = v => v ? +Number(v).toFixed(3) : "–";
 
 // scope: chỉ xem 1 giải + nội dung; không truyền thì có ô lọc
 export default function Stats({ events, regs, players, pairs, token, api, run, scope }) {

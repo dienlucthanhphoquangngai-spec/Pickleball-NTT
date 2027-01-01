@@ -87,13 +87,13 @@ export default function Draw({ pending, setPending, goDraw, setup, result, admin
       <label>Số đội mỗi bảng vào trong<input type="number" min="1" value={form.vaoVong} onChange={e => { setForm({ ...form, vaoVong: Number(e.target.value) }); setPreview(null); }} /></label>
       {Array.from({ length: form.soBang }, (_, i) => <label key={i}>🔒 Hạt giống bảng {String.fromCharCode(65 + i)}{form.soBang > 1 && (i === 0 ? " (số 1)" : i === form.soBang - 1 ? " (số 2)" : "")}
         <select value={form.seeds[i] || ""} onChange={e => { const seeds = Array.from({ length: form.soBang }, (_, k) => form.seeds[k] || ""); seeds[i] = e.target.value; setForm({ ...form, seeds }); setPreview(null); }}>
-          <option value="">Không chọn</option>{teams.filter(t => t.id === form.seeds[i] || !form.seeds.slice(0, form.soBang).includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.ten} ({Math.round(t.diem * 100) / 100})</option>)}</select></label>)}
+          <option value="">Không chọn</option>{teams.filter(t => t.id === form.seeds[i] || !form.seeds.slice(0, form.soBang).includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.ten} ({Math.round(t.diem * 1000) / 1000})</option>)}</select></label>)}
       <p className="full muted">Hạt giống số 1 và số 2 nếu cùng nhất bảng chỉ gặp nhau ở chung kết.</p>
       <div className="full"><button className="primary" disabled={busy} onClick={() => run(async () => setPreview(await api("previewDraw", { ...id, ...form }, token)))}>⤨ Bốc thăm thử</button></div>
     </section>}
     {setup && preview && <section className="panel"><h3>Xem trước (chưa công bố)</h3>
       {preview.map((g, i) => <div key={i}><h4>Bảng {String.fromCharCode(65 + i)}</h4>{g.map(t => <div className="event-row" key={t.id}>
-        <div className="grow"><b>{t.ten}</b><small>Trình {Math.round(t.diem * 100) / 100}{t.hatGiong ? " · Hạt giống " + t.hatGiong : ""}</small></div>
+        <div className="grow"><b>{t.ten}</b><small>Trình {Math.round(t.diem * 1000) / 1000}{t.hatGiong ? " · Hạt giống " + t.hatGiong : ""}</small></div>
         <select value={i} disabled={!!t.hatGiong} onChange={e => move(t, i, Number(e.target.value))}>{preview.map((_, j) => <option key={j} value={j}>Bảng {String.fromCharCode(65 + j)}</option>)}</select>
       </div>)}</div>)}
       <button className="primary" disabled={busy} onClick={send_}>➡ Đưa sang tab Bốc thăm &amp; lịch</button>

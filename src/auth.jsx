@@ -77,7 +77,7 @@ export default function Auth({ busy, submit, login, api, setNotice }) {
       <label>Ngày sinh<input name="ngaySinh" type="date" required /></label>
       <label>Giới tính<select name="gioiTinh" required defaultValue=""><option value="" disabled>Giới tính</option><option>Nam</option><option>Nữ</option></select></label>
     </div>
-    <input name="trinhDo" type="text" inputMode="decimal" pattern="[2-7]([.,][0-9]{1,2})?" title="Ví dụ 2.65 hoặc 2,65" placeholder="Trình độ (Nam 2.6–7, Nữ 2.0–7, bước 0.05)" required />
+    <input name="trinhDo" type="text" inputMode="decimal" pattern="[2-7]([.,][0-9]{1,3})?" title="Ví dụ 2.63 hoặc 2,63" placeholder="Trình độ (Nam 2.6–7, Nữ 2.0–7)" required />
     <select name="tinhThanh" required defaultValue=""><option value="" disabled>Chọn tỉnh thành</option>{PROVINCES.map(p => <option key={p}>{p}</option>)}</select>
     <label className="check"><input type="checkbox" name="dongY" required /> Tôi đồng ý với điều khoản sử dụng</label>
     <small>Điều khoản: thông tin và ảnh của bạn chỉ dùng để tổ chức giải, Ban tổ chức được xem.</small>
