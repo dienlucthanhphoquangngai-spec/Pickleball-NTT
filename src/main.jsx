@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import Banner from "./banner.jsx";
+import Gallery from "./gallery.jsx";
 import { DateInput, fmtDate, isoDate } from "./date.jsx";
 import paddle from "./vot.jpg";
 import ball from "./banh.png";
@@ -12,7 +13,7 @@ import Pairing, { TournamentAdmin, PartnerView } from "./manage.jsx";
 
 const API = "https://script.google.com/macros/s/AKfycbzZYVuxzXLjjgFhryqjc0_yLOVE4E50RynwH0ZG59s96M5xOA2O6_0GgBRua47mwzR4GA/exec";
 const CONTENTS = ["Đôi nam", "Đôi nữ", "Đôi nam nữ", "Đôi hỗn hợp", "Đơn nam"];
-const tabs = ["Tổng quan", "Giải đấu", "Vận động viên", "Đăng ký", "Ghép đôi", "Bốc thăm & lịch", "Kết quả"];
+const tabs = ["Tổng quan", "Giải đấu", "Vận động viên", "Đăng ký", "Ghép đôi", "Bốc thăm & lịch", "Kết quả", "Hình ảnh giải đấu"];
 const load = (s, k, d) => { try { return JSON.parse(s.getItem(k)) ?? d; } catch { return d; } };
 
 // text/plain để trình duyệt không gửi preflight (Apps Script không hỗ trợ OPTIONS)
@@ -151,6 +152,7 @@ function App() {
 
       {tab === "Ghép đôi" && admin && !limited && <Draw setup admin pending={pending} setPending={setPending} goDraw={() => setTab("Bốc thăm & lịch")} token={session.token} events={events} api={api} run={run} busy={busy} />}
 
+      {tab === "Hình ảnh giải đấu" && <Gallery apiUrl={API} admin={admin} token={session?.token} api={api} run={run} busy={busy} />}
       {(tab === "Bốc thăm & lịch" || tab === "Kết quả") && <Draw key={tab} pending={pending} setPending={setPending} result={tab === "Kết quả"} admin={admin} token={session?.token} events={events} api={api} run={run} busy={busy} />}
     </main>
     {featured && !admin && !closedPoster && <div className="overlay" role="dialog" aria-modal="true" aria-label={featured.tenGiai} onClick={() => setClosedPoster(true)}>
