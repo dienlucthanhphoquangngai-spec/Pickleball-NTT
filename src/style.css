@@ -116,5 +116,5 @@ textarea{display:block;width:100%;box-sizing:border-box;padding:10px;font:inheri
 @media (prefers-reduced-motion:reduce){.track,.g-grid img,.g-show img,.banner-bg{animation:none}}
 /* Tiêu đề banner ở góc trên bên trái, chữ mờ nhẹ */
 .hero.banner{padding-left:16px}
-.hero.banner .banner-title{align-self:flex-start;margin-top:16px;background:rgba(3,16,32,.4);opacity:.65}
+.hero.banner .banner-title{align-self:flex-start;margin-top:16px;background:rgba(3,16,32,.4);opacity:.25}
 @media (max-width:760px){.hero.banner{justify-content:space-between;padding:12px 0 0 12px}.hero.banner .banner-title{margin-top:0;flex:0 0 auto;max-width:calc(100% - 12px)}}
