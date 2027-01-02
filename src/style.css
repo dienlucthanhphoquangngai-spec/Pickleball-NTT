@@ -114,3 +114,7 @@ textarea{display:block;width:100%;box-sizing:border-box;padding:10px;font:inheri
 @keyframes zoom{from{transform:scale(1.5);opacity:0}}@keyframes flip{from{transform:rotateY(90deg)}}@keyframes whirl{from{transform:rotate(200deg) scale(0)}}@keyframes sweep{from{clip-path:circle(0)}to{clip-path:circle(100%)}}
 .g-big{margin:0;color:#fff;text-align:center}.g-big img{max-width:92vw;max-height:84vh;border-radius:10px}
 @media (prefers-reduced-motion:reduce){.track,.g-grid img,.g-show img,.banner-bg{animation:none}}
+/* Tiêu đề banner ở góc trên bên trái, chữ mờ nhẹ */
+.hero.banner{padding-left:16px}
+.hero.banner .banner-title{align-self:flex-start;margin-top:16px;background:rgba(3,16,32,.4);opacity:.65}
+@media (max-width:760px){.hero.banner{justify-content:space-between;padding:12px 0 0 12px}.hero.banner .banner-title{margin-top:0;flex:0 0 auto;max-width:calc(100% - 12px)}}
